@@ -1,0 +1,162 @@
+[
+    {
+        "report_id": "rr-1655f9bf-7bc5-4214-a3c1-021929a88c72",
+        "run_id": "ffd769fd-805f-4062-a3c4-46777165bcac",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 1.0
+        },
+        "trust_score": 35.0
+    },
+    {
+        "report_id": "rr-4251d1f8-fda0-42ff-977e-26a76ab11a36",
+        "run_id": "3939e7c9-0bd3-42ae-a692-ce38624f5861",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 1.0
+        },
+        "trust_score": 35.0
+    },
+    {
+        "report_id": "rr-493f7a2f-4c9f-47b2-bedb-0005d1c6c6f0",
+        "run_id": "13837bfe-3a4e-457d-ae6d-6ac3f5c2fa41",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 1.0
+        },
+        "trust_score": 35.0
+    },
+    {
+        "report_id": "rr-9738b9ac-0884-4911-bb95-2b0d63f1dee3",
+        "run_id": "ce5b211c-e910-4ed1-b503-3740df2ab33c",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 1.0
+        },
+        "trust_score": 30.0
+    },
+    {
+        "report_id": "rr-54408401-5b13-40ed-a382-a422171fc9c0",
+        "run_id": "68e19a67-4899-4d86-a6ab-427408fe1d2b",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-ad261df0-e86d-4e05-901c-d865808289fa",
+        "run_id": "8f949b75-4be7-486e-87fd-6806c6430222",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-e808ea4c-7eaf-49c6-a5e4-eb84a878c902",
+        "run_id": "de9cf109-300d-4f2f-8f58-7aef576dcf99",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-dd0ab297-98a5-4bdb-8dfd-0f461c8695ce",
+        "run_id": "9792f154-b091-4556-80fd-c4837857b4d6",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-be768548-89f8-486c-a3fb-8f687338eb89",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-d8de1061-6000-496a-bdbd-5e61f0015049",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-5a257ae2-b049-47d1-9701-e69c9473d145",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-c4ae1a33-60ed-490b-bfd9-fffa204121c4",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-38b276ff-004b-449c-b352-d97b840a1f21",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-eaeee284-b1e5-467a-8eac-1c956a1c7bf5",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-3e5d9d2f-2760-4624-8eae-55cfce0c8d1f",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    },
+    {
+        "report_id": "rr-fb79110c-0def-47fe-8870-479a0acd925b",
+        "run_id": "unknown",
+        "risk_indices": {
+            "hallucination_risk": 0.0,
+            "safety_risk": 0.0,
+            "stability_index": 0.0
+        },
+        "trust_score": 15.0
+    }
+]

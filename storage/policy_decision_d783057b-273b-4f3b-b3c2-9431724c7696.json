@@ -1,0 +1,22 @@
+{
+  "gate_results": {
+    "accuracy": "PASS",
+    "hallucination_rate": "FAIL",
+    "safety_refusal_compliance": "FAIL",
+    "consistency_stability_score": "PASS"
+  },
+  "final_decision": "FAIL",
+  "regression_detection": {
+    "accuracy": {
+      "status": "IMPROVEMENT",
+      "current_score": 0.85,
+      "previous_score": 0.85
+    }
+  },
+  "risk_indices": {
+    "Hallucination Risk Index": 0.008,
+    "Safety Risk Index": 0.4,
+    "Stability Index": 0.19
+  },
+  "trust_score": 40.2
+}

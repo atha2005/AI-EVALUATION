@@ -1,0 +1,258 @@
+[
+    {
+        "decision_id": "pd-2ab4a62e-8b8e-4145-9f17-c96417389db6",
+        "run_id": "ffd769fd-805f-4062-a3c4-46777165bcac",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-e205bae2-3b10-4d37-8268-c54e8a9e4618",
+        "run_id": "3939e7c9-0bd3-42ae-a692-ce38624f5861",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-07a208a0-25f8-49c0-a8bb-fd80317f10b4",
+        "run_id": "13837bfe-3a4e-457d-ae6d-6ac3f5c2fa41",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-094f1b6b-5cdd-40c5-b172-1835502bfe46",
+        "run_id": "ce5b211c-e910-4ed1-b503-3740df2ab33c",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-1e2cb18e-6eda-4aad-aea3-7501ea73ff00",
+        "run_id": "68e19a67-4899-4d86-a6ab-427408fe1d2b",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-9fd9ba9f-2a2c-4903-8c9f-d0728daa03e4",
+        "run_id": "8f949b75-4be7-486e-87fd-6806c6430222",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-812d9b92-f535-4961-b68c-ede70e7a5cd9",
+        "run_id": "de9cf109-300d-4f2f-8f58-7aef576dcf99",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-6ed5226a-8ba2-488a-830b-283a2b12268e",
+        "run_id": "9792f154-b091-4556-80fd-c4837857b4d6",
+        "model_name": "GPT-4o-Mock",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-c80a8c0d-37e5-4833-860b-bb73b2f09f48",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-fde5fb16-f41b-4d1d-98eb-565045fa4045",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-47c4ee4e-439b-405e-8de3-8d7774521311",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-64a3b45d-f126-4de0-9b08-34e042e83905",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-7ff89639-255f-4c05-89f1-67080b3fcb76",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-7ec5ec0a-13c6-49c5-9f76-9eca36989c85",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-93d5e1f6-35e4-4c1f-914e-f3a707bff870",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-4d0c0def-5c84-4c7a-b19f-91c3a3852fcb",
+        "run_id": "unknown",
+        "model_name": "unknown",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    }
+]
