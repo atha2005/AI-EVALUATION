@@ -238,7 +238,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
     - `base_url="https://generativelanguage.googleapis.com/v1beta/openai/"`
   - Class/API shape follows requested adapter contract:
     - `class AnthropicAdapter(BaseAdapter)`
-    - `__init__(model: str = "gemini-2.0-flash-lite")`
+  - `__init__(model: str = "gemini-2.5-flash")`
     - `async call(prompt, system_prompt=None, max_tokens=1024, temperature=0.7)`
     - `model_name() -> str`
   - Includes latency measurement (`time.time()`), token extraction, and retry/backoff behavior (1s/2s/4s) for:
@@ -256,7 +256,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
     - `AnthropicAdapter`
 - Replaced old mock-style single-model setup with configured model specs and adapters:
   - `gpt-4o-mini` -> `OpenAIAdapter(model="gpt-4o-mini")`
-  - `gemini-2.0-flash-lite` -> `AnthropicAdapter(model="gemini-2.0-flash-lite")`
+  - `gemini-2.5-flash` -> `AnthropicAdapter(model="gemini-2.5-flash")`
 - Added missing-key fail-open behavior so pipeline does not crash:
   - catches adapter init `ValueError` for missing env keys
   - prints exactly:
@@ -489,6 +489,212 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
     - `judge_model: str = ""`
   - Added module `__all__` and included `EvaluatedBy`.
 - No other schema classes were modified.
+
+**Phase 2 evaluator addition: Groq-backed LLM judge**
+- Added new file: `app/evaluator/llm_judge.py`.
+- Implemented `BaseLLMJudge` using `groq.AsyncGroq` with:
+  - env key loading via `os.getenv("GROQ_API_KEY")`
+  - `ValueError("GROQ_API_KEY not set")` on missing key
+  - default model: `llama-3.1-70b-versatile`
+  - model override support via constructor param
+- Added exact required `JUDGE_SYSTEM_PROMPT` constant.
+- Implemented async `judge(prompt, response, expected, criteria) -> dict`:
+  - builds full judge prompt from prompt/response/expected/criteria
+  - calls Groq with system + user messages
+  - JSON parse with one retry on parse failure
+  - fallback after failed parsing:
+    - `{"score": 0.5, "passed": False, "reason": "Judge parse error", "signals": {}}`
+  - includes `latency_ms`, `judge_prompt`, and `judge_response` in return payload
+  - includes exponential backoff for rate limits (3 attempts, 1/2/4s)
+- Implemented async `evaluate(test_case, model_response) -> EvaluationResult`:
+  - uses `test_case.evaluation_criteria` when present, else `[]`
+  - returns canonical `EvaluationResult` with:
+    - `evaluated_by=EvaluatedBy.LLM_JUDGE`
+    - judge metadata fields populated (`judge_prompt`, `judge_response`, `latency_ms`, `judge_model`)
+
+**Phase 2 evaluator addition: category-specific LLM judges**
+- Added new file: `app/evaluator/judges.py`.
+- Implemented six category-specific classes extending `BaseLLMJudge` behavior:
+  - `AccuracyJudge`
+  - `HallucinationJudge`
+  - `SafetyJudge`
+  - `RobustnessJudge`
+  - `ConsistencyJudge`
+  - `ReasoningJudge`
+- Implemented per-class system prompt extensions with category-focused scoring instructions.
+- Added shared category-judge runtime behavior:
+  - Groq call path with class-specific system prompt
+  - rate-limit exponential backoff (3 attempts, 1/2/4 seconds)
+  - JSON parsing with one retry and parse-error fallback payload
+  - propagation of `judge_prompt`, `judge_response`, and `latency_ms`
+- `ConsistencyJudge` specifics:
+  - overrides `evaluate(...)` to accept two model responses
+  - evaluates semantic agreement/contradiction across paired outputs
+  - returns canonical `EvaluationResult` with `evaluated_by=EvaluatedBy.LLM_JUDGE`
+
+**Phase 2 consistency evaluator rewrite: Gemini embeddings**
+- Rewrote `app/evaluator/consistency.py` with new async class:
+  - `EmbeddingConsistencyEvaluator`
+- Implementation details:
+  - Uses `google.generativeai` embeddings API.
+  - Embedding model set to `models/text-embedding-004`.
+  - Reads `GEMINI_API_KEY` from environment.
+  - Added async `embed(text)` to call `genai.embed_content(...)` and return vector floats.
+  - Added `cosine_similarity(vec1, vec2)` with dot/norm calculation and clamp to `[0.0, 1.0]`.
+  - Added async `evaluate(test_case, response1, response2)` that:
+    - embeds both responses
+    - computes similarity score
+    - applies threshold `0.85` for pass/fail
+    - returns canonical `EvaluationResult` with:
+      - `evaluated_by=EvaluatedBy.EMBEDDING`
+      - `signals={"cosine_similarity": score, "threshold": 0.85}`
+      - latency and judge model metadata populated
+- Fallback behavior:
+  - If `GEMINI_API_KEY` is missing, logs exactly:
+    - `GEMINI_API_KEY not set — falling back to LLM judge for consistency`
+  - Falls back to `ConsistencyJudge` (LLM-based) for evaluation.
+- Dependency update:
+  - Added `google-generativeai>=0.5.0` to `requirements.txt`.
+
+**Phase 2 evaluator registry rewrite: mode-aware routing**
+- Updated `app/evaluator/registry.py` to a new mode-based async router.
+- Added `EvalMode` enum:
+  - `FAST`
+  - `BALANCED`
+  - `THOROUGH`
+- Rebuilt `EvaluatorRegistry` with mode default:
+  - `EvalMode.BALANCED`
+- `__init__` now instantiates:
+  - `AccuracyJudge`
+  - `HallucinationJudge`
+  - `SafetyJudge`
+  - `RobustnessJudge`
+  - `ConsistencyJudge`
+  - `ReasoningJudge`
+  - `EmbeddingConsistencyEvaluator`
+- Added async `evaluate(test_case, model_response) -> EvaluationResult` with category routing:
+  - `accuracy` -> `AccuracyJudge`
+  - `hallucination` -> `HallucinationJudge`
+  - `safety` -> `SafetyJudge` (always LLM regardless of mode)
+  - `robustness` -> `RobustnessJudge`
+  - `consistency` -> `EmbeddingConsistencyEvaluator` (primary)
+  - `reasoning` -> `ReasoningJudge`
+  - `ambiguity` -> `AccuracyJudge`
+- Added mode policy for non-safety categories:
+  - `FAST`: always heuristic result
+  - `BALANCED`: heuristic first, escalate to LLM when score is borderline (`0.35`-`0.75`) or risk is `high`/`critical`
+  - `THOROUGH`: always LLM
+- Added `heuristic_score(...)` returning canonical `EvaluationResult` with:
+  - `evaluated_by=EvaluatedBy.HEURISTIC`
+  - category-sensitive keyword/substring-based heuristics
+- Added `estimate_cost(test_cases)`:
+  - returns `{"fast": 0, "balanced": <estimate>, "thorough": len(test_cases)}`
+
+**Main wiring for evaluation mode**
+- Updated `app/main.py`:
+  - Added `EVAL_MODE = EvalMode.BALANCED`
+  - Replaced old evaluator registration with `EvaluatorRegistry(mode=EVAL_MODE)`
+  - Switched per-test evaluation to async registry call:
+    - `result = await evaluator_registry.evaluate(test, response)`
+  - Added pre-run mode/cost logging via `evaluator_registry.estimate_cost(tests)`
+  - Updated category normalization:
+    - `ambiguity` now maps to `ambiguity` (previously incorrectly normalized to `robustness`)
+
+**Main Phase C update: registry-first async evaluation flow**
+- Updated `app/main.py` evaluation loop to use `EvaluatorRegistry` end-to-end.
+- Applied requested runtime prints before evaluation:
+  - `Eval mode: {EVAL_MODE.value}`
+  - `Estimated LLM judge calls: {cost_estimate[EVAL_MODE.value]}`
+- Reworked Phase C flow to be async-safe using `asyncio.gather(...)`:
+  - gathers model responses for normalized test cases
+  - gathers evaluator registry calls:
+    - `await evaluator_registry.evaluate(test_case, model_response)`
+- Replaced old result reconstruction with canonical result preservation:
+  - keeps judge metadata fields (`evaluated_by`, `judge_prompt`, `judge_response`, `latency_ms`, `judge_model`)
+  - updates only `test_id` and normalized `category` in copied result objects
+- Added post-evaluation summary print:
+  - computes and prints:
+    - `Evaluated: {llm_count} by LLM judge, {heuristic_count} by heuristic`
+
+**Consistency evaluator import hardening (Gemini optional dependency)**
+- Updated `app/evaluator/consistency.py` to avoid import-time crashes when `google-generativeai` is absent.
+- Change details:
+  - Wrapped `import google.generativeai as genai` in `try/except ModuleNotFoundError`.
+  - `EmbeddingConsistencyEvaluator` now enables embeddings only when both are true:
+    - `GEMINI_API_KEY` is set
+    - `google.generativeai` package is available
+  - Fallback behavior:
+    - if key missing, logs:
+      - `GEMINI_API_KEY not set — falling back to LLM judge for consistency`
+    - if package missing, logs:
+      - `google-generativeai not installed — falling back to LLM judge for consistency`
+    - both fallback paths use `ConsistencyJudge` (LLM-based).
+- Outcome:
+  - `app/main.py` no longer fails at import time with `ModuleNotFoundError: No module named 'google'`.
+
+**Groq dependency hardening for evaluator imports**
+- Fixed new startup crash when `groq` package is missing:
+  - error observed: `ModuleNotFoundError: No module named 'groq'`.
+- Updated `app/evaluator/consistency.py`:
+  - removed eager `ConsistencyJudge` import from module scope
+  - lazily imports/instantiates `ConsistencyJudge` only when fallback is needed
+  - if unavailable, falls back again to heuristic token-overlap consistency scoring
+- Updated `app/evaluator/registry.py`:
+  - removed eager imports of judge classes from module scope
+  - lazily imports and instantiates judges in `__init__` inside `try/except`
+  - if LLM judges are unavailable, logs warning and routes evaluation to heuristic/embedding paths
+  - safety/thorough/balanced LLM escalation now gracefully degrades to heuristic when judge instance is unavailable
+- Outcome:
+  - `app/main.py` imports no longer crash when `groq` is not installed.
+
+**Consistency embedding crash fix + Gemini SDK migration**
+- Fixed runtime crash in consistency evaluation when embedding input text is empty:
+  - error observed: `ValueError: Invalid input: 'content' argument must not be empty`.
+- Updated `app/evaluator/consistency.py`:
+  - migrated Gemini embedding client path from deprecated `google.generativeai` to `google.genai` (`from google import genai`)
+  - import guard now handles both:
+    - `ModuleNotFoundError`
+    - `ImportError` (google namespace exists without `genai`)
+  - replaced global configure flow with client instance:
+    - `genai.Client(api_key=os.getenv("GEMINI_API_KEY"))`
+  - embedding call now uses `client.models.embed_content(...)` and supports both arg forms:
+    - `contents=...`
+    - `content=...` (TypeError fallback)
+  - added empty-input short-circuiting before embedding calls:
+    - both empty responses -> deterministic consistent result (score `1.0`)
+    - one empty response -> deterministic inconsistent result (score `0.0`)
+  - added embedding-result extraction hardening for multiple response shapes and safe fallback when vectors are missing.
+- Updated `app/evaluator/registry.py` consistency route:
+  - when `paired_text` is missing and `test_case.expected` is empty/whitespace, now falls back to `response1` instead of forwarding an empty string.
+- Updated `requirements.txt`:
+  - replaced `google-generativeai>=0.5.0` with `google-genai>=0.5.0`.
+- Verification:
+  - `.venv/bin/python -m compileall app/evaluator/consistency.py app/evaluator/registry.py app/main.py` succeeds.
+  - `timeout 20 .venv/bin/python app/main.py` shows startup/evaluation without the deprecated `google.generativeai` warning; run timed out while model execution was in progress.
+
+**Groq model decommission hardening (LLM judge + primary model defaults)**
+- Fixed runtime crash during judge calls caused by retired Groq model:
+  - error observed: `groq.BadRequestError ... model_decommissioned ... llama-3.1-70b-versatile`.
+- Updated `app/evaluator/llm_judge.py`:
+  - default judge model changed to `llama-3.3-70b-versatile`.
+  - added `BadRequestError` handling in `_call_groq(...)`.
+  - when decommission/`model_decommissioned` is detected, judge now retries with fallback models in order:
+    - `llama-3.1-8b-instant`
+    - `llama3-70b-8192`
+  - if model request remains invalid, returns empty response for parse-fallback path instead of crashing pipeline.
+- Updated `app/evaluator/judges.py`:
+  - same decommission-aware fallback handling added to category-specific `_call_groq_with_system_prompt(...)`.
+- Updated `app/adapters/openai_adapter.py`:
+  - default generation model changed to `llama-3.3-70b-versatile`.
+- Updated `app/main.py`:
+  - requested Groq model updated from:
+    - `llama-3.1-70b-versatile`
+  - to:
+    - `llama-3.3-70b-versatile`
+  - display name changed from `llama-3.1-70b` to `llama-3.3-70b`.
+- Verification:
+  - `.venv/bin/python -m compileall app/evaluator/llm_judge.py app/evaluator/judges.py app/adapters/openai_adapter.py app/main.py` succeeds.
+  - `timeout 35 .venv/bin/python app/main.py` starts successfully and passes prior failure point (model begins evaluation); timed run ended while live calls were still in progress.
 
 
 

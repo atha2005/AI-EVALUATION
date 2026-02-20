@@ -49,6 +49,26 @@
         "temperature": 0.2,
         "top_p": 1.0
       }
+    },
+    {
+      "model_id": "cb20d52d-c4ce-4e9f-8f9f-2e5752cc415b",
+      "name": "llama-3.3-70b",
+      "provider": "LLM",
+      "version": "v1.0",
+      "parameters": {
+        "temperature": 0.2,
+        "top_p": 1.0
+      }
+    },
+    {
+      "model_id": "02e4fbea-020b-41ec-935d-c4acde2b76a5",
+      "name": "gemini-2.5-flash",
+      "provider": "LLM",
+      "version": "v1.0",
+      "parameters": {
+        "temperature": 0.2,
+        "top_p": 1.0
+      }
     }
   ]
 }

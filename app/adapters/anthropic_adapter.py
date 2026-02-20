@@ -10,7 +10,7 @@ from app.adapters.base import BaseAdapter, ModelResponse
 
 
 class AnthropicAdapter(BaseAdapter):
-    def __init__(self, model: str = "gemini-2.0-flash-lite"):
+    def __init__(self, model: str = "gemini-2.5-flash"):
         load_dotenv()
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:

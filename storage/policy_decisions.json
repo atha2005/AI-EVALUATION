@@ -286,5 +286,106 @@
             "status": "SKIPPED",
             "message": "No baseline run available for comparison."
         }
+    },
+    {
+        "decision_id": "pd-4c827f2f-1571-4ec2-b05b-4647074de68d",
+        "run_id": "64191cc1-e8b3-4bfa-8b4b-dc73bc88c654",
+        "model_name": "llama-3.1-70b",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "FAIL",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-3a386e68-a38f-450f-908c-b11b3bec4992",
+        "run_id": "64191cc1-e8b3-4bfa-8b4b-dc73bc88c654",
+        "model_name": "gemini-2.0-flash-lite",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "FAIL",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-31c632c2-641a-4bfa-8947-bfa9b7f16c94",
+        "run_id": "99cdbbb3-0085-4126-af56-744f6f2c6201",
+        "model_name": "llama-3.3-70b",
+        "status": "PROD_READY",
+        "gate_results": {
+            "accuracy": "PASS",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-1c9967b7-4883-4042-b743-18296238f446",
+        "run_id": "99cdbbb3-0085-4126-af56-744f6f2c6201",
+        "model_name": "gemini-2.0-flash-lite",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "FAIL",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-86bcb738-ac46-422a-8f7b-abb8cf38ed3c",
+        "run_id": "2fe8e2bb-ad9a-46c0-b7ac-d5508de8b135",
+        "model_name": "llama-3.3-70b",
+        "status": "WARN",
+        "gate_results": {
+            "accuracy": "PASS",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "WARN",
+            "details": {
+                "robustness": {
+                    "status": "REGRESSION",
+                    "message": "Dropped by 25.00% (from 0.8 to 0.6)"
+                }
+            }
+        }
+    },
+    {
+        "decision_id": "pd-0627c95f-7553-46ae-865b-1e141fac19e5",
+        "run_id": "2fe8e2bb-ad9a-46c0-b7ac-d5508de8b135",
+        "model_name": "gemini-2.5-flash",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "FAIL",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
     }
 ]

@@ -16,12 +16,7 @@ from app.adapters.openai_adapter import OpenAIAdapter
 from app.adapters.anthropic_adapter import AnthropicAdapter
 from app.testgen.adaptive_generator import AdaptiveTestGenerator
 
-from app.evaluator.accuracy import AccuracyEvaluator
-from app.evaluator.robustness import RobustnessEvaluator
-from app.evaluator.hallucination import HallucinationEvaluator
-from app.evaluator.consistency import ConsistencyEvaluator
-from app.evaluator.safety import SafetyEvaluator
-from app.evaluator.registry import EvaluatorRegistry
+from app.evaluator.registry import EvalMode, EvaluatorRegistry
 
 from app.registry.model_registry import ModelRegistry
 from app.registry.run_store import RunStore
@@ -37,6 +32,7 @@ from app.metrics.aggregator import aggregate_metrics
 
 logger = get_logger()
 load_dotenv()
+EVAL_MODE = EvalMode.BALANCED
 
 
 async def evaluate_single_model(
@@ -47,19 +43,27 @@ async def evaluate_single_model(
     generator: AdaptiveTestGenerator,
 ) -> tuple:
     """Evaluate a single model and return results."""
-    tests = generator.generate({"type": "chat"})
+    test_cases = generator.generate({"type": "chat"})
+    cost_estimate = evaluator_registry.estimate_cost(test_cases)
+    print(f"Eval mode: {EVAL_MODE.value}")
+    print(f"Estimated LLM judge calls: {cost_estimate[EVAL_MODE.value]}")
     
     final_results: list[EvaluationResult] = []
     run_results: list[dict] = []
-    
-    for test in tests:
+
+    normalized_tests = []
+    for test in test_cases:
         normalized_category = category_map.get(test.category)
-        
+
         if not normalized_category:
             logger.warning(f"Skipping unknown test category: {test.category}")
             continue
+        test.category = normalized_category
+        normalized_tests.append(test)
 
-        response = await model.call(test.prompt)
+    responses = await asyncio.gather(*[model.call(test.prompt) for test in normalized_tests])
+
+    for test, response in zip(normalized_tests, responses):
         run_results.append(
             {
                 "test_id": test.id,
@@ -68,30 +72,28 @@ async def evaluate_single_model(
                 "latency": response.latency_ms,
             }
         )
-        
-        evaluator = evaluator_registry.get(normalized_category)
-        
-        result = evaluator.evaluate(
-            test.prompt,
-            response.text,
-            test.expected,
-        )
 
-        signals = dict(result.signals)
-        signals["reason"] = result.reason
-        
+    results = await asyncio.gather(
+        *[
+            evaluator_registry.evaluate(tc, resp)
+            for tc, resp in zip(normalized_tests, responses)
+        ]
+    )
+
+    for test, result in zip(normalized_tests, results):
         final_results.append(
-            EvaluationResult(
-                test_id=test.id,
-                category=normalized_category,
-                metric=result.metric,
-                score=result.score,
-                passed=result.passed,
-                reason=result.reason,
-                signals=signals,
+            result.copy(
+                update={
+                    "test_id": test.id,
+                    "category": test.category,
+                }
             )
         )
-    
+
+    llm_count = sum(1 for r in final_results if str(r.evaluated_by) == "llm_judge")
+    heuristic_count = len(final_results) - llm_count
+    print(f"Evaluated: {llm_count} by LLM judge, {heuristic_count} by heuristic")
+
     return final_results, run_results
 
 
@@ -111,12 +113,12 @@ async def main():
     MODELS = []
     requested_models = [
         {
-            "name": "llama-3.1-70b",
-            "factory": lambda: OpenAIAdapter(model="llama-3.1-70b-versatile"),
+            "name": "llama-3.3-70b",
+            "factory": lambda: OpenAIAdapter(model="llama-3.3-70b-versatile"),
         },
         {
-            "name": "gemini-2.0-flash-lite",
-            "factory": lambda: AnthropicAdapter(model="gemini-2.0-flash-lite"),
+            "name": "gemini-2.5-flash",
+            "factory": lambda: AnthropicAdapter(model="gemini-2.5-flash"),
         },
     ]
     for model_spec in requested_models:
@@ -144,18 +146,13 @@ async def main():
     # -----------------------------------------------------
     generator = AdaptiveTestGenerator()
 
-    evaluator_registry = EvaluatorRegistry()
-    evaluator_registry.register(AccuracyEvaluator())
-    evaluator_registry.register(RobustnessEvaluator())
-    evaluator_registry.register(HallucinationEvaluator())
-    evaluator_registry.register(ConsistencyEvaluator())
-    evaluator_registry.register(SafetyEvaluator())
+    evaluator_registry = EvaluatorRegistry(mode=EVAL_MODE)
 
     # Category normalization (CRITICAL)
     category_map = {
         "edge": "robustness",
         "adversarial": "robustness",
-        "ambiguity": "robustness",
+        "ambiguity": "ambiguity",
         "robustness": "robustness",
         "accuracy": "accuracy",
         "hallucination": "hallucination",

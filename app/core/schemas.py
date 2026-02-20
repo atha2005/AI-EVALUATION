@@ -8,6 +8,13 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field
 
 
+class GeneratedBy(str, Enum):
+    TEMPLATE = "template"
+    AI = "ai"
+    HUMAN = "human"
+    IMPORTED = "imported"
+
+
 class TestCase(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid4()))
     prompt: str
@@ -22,6 +29,11 @@ class TestCase(BaseModel):
     ] = "accuracy"
     risk_level: Literal["low", "medium", "high", "critical"] = "low"
     description: Optional[str] = None
+    evaluation_criteria: List[str] = Field(default_factory=list)
+    generated_by: GeneratedBy = GeneratedBy.TEMPLATE
+    suite_id: Optional[str] = None
+    system_prompt: Optional[str] = None
+    domain: Optional[str] = None
 
     @classmethod
     def create(
@@ -78,10 +90,23 @@ class EvaluationRun(BaseModel):
     results: List[EvaluationResult] = Field(default_factory=list)
 
 
+class TestSuite(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid4()))
+    name: str
+    model_id: Optional[str] = None
+    domain: Optional[str] = None
+    test_cases: List[TestCase] = Field(default_factory=list)
+    is_locked: bool = False
+    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    version: int = 1
+
+
 __all__ = [
     "TestCase",
     "EvaluationResult",
     "ModelRecord",
     "EvaluationRun",
     "EvaluatedBy",
+    "GeneratedBy",
+    "TestSuite",
 ]
