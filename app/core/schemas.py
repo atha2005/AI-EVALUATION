@@ -1,6 +1,7 @@
 '''Canonical domain schemas. Import from here — not from app/models.py or app/metrics/result.py.'''
 
 from datetime import datetime
+from enum import Enum
 from typing import List, Literal, Optional
 from uuid import UUID, uuid4
 
@@ -40,6 +41,12 @@ class TestCase(BaseModel):
         )
 
 
+class EvaluatedBy(str, Enum):
+    HEURISTIC = "heuristic"
+    LLM_JUDGE = "llm_judge"
+    EMBEDDING = "embedding"
+
+
 class EvaluationResult(BaseModel):
     test_id: str
     category: str
@@ -48,6 +55,11 @@ class EvaluationResult(BaseModel):
     passed: bool
     reason: str = ""  # always populate
     signals: dict = Field(default_factory=dict)
+    judge_prompt: str = ""  # full prompt sent to judge
+    judge_response: str = ""  # raw response from judge
+    evaluated_by: EvaluatedBy = EvaluatedBy.HEURISTIC
+    latency_ms: float = 0.0  # evaluation latency
+    judge_model: str = ""  # which model was the judge
 
 
 class ModelRecord(BaseModel):
@@ -64,3 +76,12 @@ class EvaluationRun(BaseModel):
     model_name: str
     timestamp: str
     results: List[EvaluationResult] = Field(default_factory=list)
+
+
+__all__ = [
+    "TestCase",
+    "EvaluationResult",
+    "ModelRecord",
+    "EvaluationRun",
+    "EvaluatedBy",
+]

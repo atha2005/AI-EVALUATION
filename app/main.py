@@ -110,13 +110,25 @@ async def main():
     
     MODELS = []
     requested_models = [
-        {"name": "gpt-4o-mini", "factory": lambda: OpenAIAdapter(model="gpt-4o-mini")},
-        {"name": "gemini-2.0-flash-lite", "factory": lambda: AnthropicAdapter(model="gemini-2.0-flash-lite")},
+        {
+            "name": "llama-3.1-70b",
+            "factory": lambda: OpenAIAdapter(model="llama-3.1-70b-versatile"),
+        },
+        {
+            "name": "gemini-2.0-flash-lite",
+            "factory": lambda: AnthropicAdapter(model="gemini-2.0-flash-lite"),
+        },
     ]
     for model_spec in requested_models:
         model_name = model_spec["name"]
         try:
-            MODELS.append({"name": model_name, "adapter": model_spec["factory"]()})
+            if "factory" in model_spec:
+                adapter = model_spec["factory"]()
+            elif "adapter" in model_spec:
+                adapter = model_spec["adapter"]
+            else:
+                raise KeyError("factory")
+            MODELS.append({"name": model_name, "adapter": adapter})
         except ValueError as exc:
             if "not set" in str(exc):
                 print(f"WARNING: Skipping {model_name} — API key not set.")

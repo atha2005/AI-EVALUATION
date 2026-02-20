@@ -458,6 +458,38 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - Rulebook correction:
   - Updated stale Metrics rule to point to `app/metrics/aggregator.py` as the canonical `aggregate_metrics()` location.
 
+**Model setup KeyError fix (`factory`)**
+- Fixed runtime crash in `app/main.py` model setup loop:
+  - User-observed error: `KeyError: 'factory'` at `model_spec["factory"]()`.
+- Root cause:
+  - `requested_models` mixed schema styles (`adapter` in one item, `factory` in another) while loop expected only `factory`.
+- Changes:
+  - Standardized `requested_models` entries to use `factory` for both configured models.
+  - Hardened model construction loop to support both keys for backward compatibility:
+    - uses `factory` when present
+    - falls back to prebuilt `adapter` when present
+    - raises `KeyError("factory")` only when neither exists
+- Verification:
+  - Ran `.venv/bin/python app/main.py` with timeout.
+  - Startup now passes the previous crash point and enters evaluation:
+    - `Starting Enterprise AI Evaluation Platform`
+    - `Evaluating model: llama-3.1-70b`
+
+**Phase 2 schema extension: LLM judge metadata**
+- Updated `app/core/schemas.py`:
+  - Added `EvaluatedBy` enum:
+    - `HEURISTIC = "heuristic"`
+    - `LLM_JUDGE = "llm_judge"`
+    - `EMBEDDING = "embedding"`
+  - Extended `EvaluationResult` with backward-compatible defaulted fields:
+    - `judge_prompt: str = ""`
+    - `judge_response: str = ""`
+    - `evaluated_by: EvaluatedBy = EvaluatedBy.HEURISTIC`
+    - `latency_ms: float = 0.0`
+    - `judge_model: str = ""`
+  - Added module `__all__` and included `EvaluatedBy`.
+- No other schema classes were modified.
+
 
 
 **PHASE 1 DONE**

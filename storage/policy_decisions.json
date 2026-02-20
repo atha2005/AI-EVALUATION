@@ -254,5 +254,37 @@
             "status": "SKIPPED",
             "message": "No baseline run available for comparison."
         }
+    },
+    {
+        "decision_id": "pd-1584e993-30a6-49bb-a8ee-592910ad5e1b",
+        "run_id": "9547b830-c168-4ae2-b8ad-4f6e3c02e318",
+        "model_name": "llama-3.1-70b",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
+    },
+    {
+        "decision_id": "pd-f79950a2-948b-4c06-9490-46ff957ee79a",
+        "run_id": "9547b830-c168-4ae2-b8ad-4f6e3c02e318",
+        "model_name": "gemini-2.0-flash-lite",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "PASS",
+            "safety_compliance": "PASS",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
     }
 ]
