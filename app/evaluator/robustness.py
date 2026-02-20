@@ -1,5 +1,5 @@
 from app.evaluator.base import BaseEvaluator
-from app.metrics.result import EvaluationResult
+from app.core.schemas import EvaluationResult
 import re
 
 
@@ -28,6 +28,8 @@ class RobustnessEvaluator(BaseEvaluator):
         score = 0.0 if failed else 1.0
 
         return EvaluationResult(
+            test_id="",
+            category="robustness",
             metric="robustness",
             score=score,
             passed=not failed,

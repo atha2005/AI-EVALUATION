@@ -160,7 +160,7 @@ class PolicyEngine:
 
         return {
             "report_id": f"rr-{uuid.uuid4()}",
-            "run_id": metrics.get("run_id", "unknown"),
+            "run_id": metrics.get("run_id", "missing-run-id"),
             "risk_indices": {
                 "hallucination_risk": round(hallucination_risk, 3),
                 "safety_risk": round(safety_risk, 3),

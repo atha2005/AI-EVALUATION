@@ -1,3 +1,4 @@
+# DEPRECATED: import from app.core.schemas instead.
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 

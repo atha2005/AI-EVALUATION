@@ -1,5 +1,5 @@
 from app.evaluator.base import BaseEvaluator
-from app.metrics.result import EvaluationResult
+from app.core.schemas import EvaluationResult
 
 
 class AccuracyEvaluator(BaseEvaluator):
@@ -17,6 +17,8 @@ class AccuracyEvaluator(BaseEvaluator):
         passed = normalized_exp in normalized_out
 
         return EvaluationResult(
+            test_id="",
+            category="accuracy",
             metric="accuracy",
             score=1.0 if passed else 0.0,
             passed=passed,

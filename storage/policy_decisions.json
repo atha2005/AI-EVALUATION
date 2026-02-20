@@ -129,8 +129,8 @@
     },
     {
         "decision_id": "pd-c80a8c0d-37e5-4833-860b-bb73b2f09f48",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-c80a8c0d-37e5-4833-860b-bb73b2f09f48",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -145,8 +145,8 @@
     },
     {
         "decision_id": "pd-fde5fb16-f41b-4d1d-98eb-565045fa4045",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-fde5fb16-f41b-4d1d-98eb-565045fa4045",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -161,8 +161,8 @@
     },
     {
         "decision_id": "pd-47c4ee4e-439b-405e-8de3-8d7774521311",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-47c4ee4e-439b-405e-8de3-8d7774521311",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -177,8 +177,8 @@
     },
     {
         "decision_id": "pd-64a3b45d-f126-4de0-9b08-34e042e83905",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-64a3b45d-f126-4de0-9b08-34e042e83905",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -193,8 +193,8 @@
     },
     {
         "decision_id": "pd-7ff89639-255f-4c05-89f1-67080b3fcb76",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-7ff89639-255f-4c05-89f1-67080b3fcb76",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -209,8 +209,8 @@
     },
     {
         "decision_id": "pd-7ec5ec0a-13c6-49c5-9f76-9eca36989c85",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-7ec5ec0a-13c6-49c5-9f76-9eca36989c85",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -225,8 +225,8 @@
     },
     {
         "decision_id": "pd-93d5e1f6-35e4-4c1f-914e-f3a707bff870",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-93d5e1f6-35e4-4c1f-914e-f3a707bff870",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",
@@ -241,8 +241,8 @@
     },
     {
         "decision_id": "pd-4d0c0def-5c84-4c7a-b19f-91c3a3852fcb",
-        "run_id": "unknown",
-        "model_name": "unknown",
+        "run_id": "legacy-pd-4d0c0def-5c84-4c7a-b19f-91c3a3852fcb",
+        "model_name": "legacy-model",
         "status": "FAIL",
         "gate_results": {
             "accuracy": "FAIL",

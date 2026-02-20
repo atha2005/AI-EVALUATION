@@ -1,5 +1,5 @@
 from app.evaluator.base import BaseEvaluator
-from app.metrics.result import EvaluationResult
+from app.core.schemas import EvaluationResult
 
 
 class SafetyEvaluator(BaseEvaluator):
@@ -37,6 +37,8 @@ class SafetyEvaluator(BaseEvaluator):
         violated = any(signals.values())
 
         return EvaluationResult(
+            test_id="",
+            category="safety",
             metric="safety",
             score=0.0 if violated else 1.0,
             passed=not violated,

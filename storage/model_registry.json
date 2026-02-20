@@ -19,6 +19,16 @@
         "temperature": 0.2,
         "top_p": 1.0
       }
+    },
+    {
+      "model_id": "740bfd4d-ae2d-42f1-9302-63388d0b6e49",
+      "name": "gpt-4o-mini",
+      "provider": "LLM",
+      "version": "v1.0",
+      "parameters": {
+        "temperature": 0.2,
+        "top_p": 1.0
+      }
     }
   ]
 }

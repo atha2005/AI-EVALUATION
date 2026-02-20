@@ -1,3 +1,4 @@
+# DEPRECATED: import from app.core.schemas instead.
 from pydantic import BaseModel, Field
 
 

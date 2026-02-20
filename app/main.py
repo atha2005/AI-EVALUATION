@@ -1,13 +1,20 @@
 import asyncio
 import uuid
 import json
+import os
+import sys
 import yaml
-from statistics import mean
 from time import time
+from dotenv import load_dotenv
+
+# Support both module mode (`python -m app.main`) and script mode (`python app/main.py`).
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 
 from app.adapters.openai_adapter import OpenAIAdapter
+from app.adapters.anthropic_adapter import AnthropicAdapter
 from app.testgen.adaptive_generator import AdaptiveTestGenerator
-from app.executor.async_runner import AsyncExecutor
 
 from app.evaluator.accuracy import AccuracyEvaluator
 from app.evaluator.robustness import RobustnessEvaluator
@@ -25,29 +32,11 @@ from app.comparison.model_comparison import ModelComparison
 from app.comparison.leaderboard import Leaderboard
 
 from app.core.logger import get_logger
-from app.models import Model, EvaluationResult
+from app.core.schemas import ModelRecord, EvaluationResult
+from app.metrics.aggregator import aggregate_metrics
 
 logger = get_logger()
-
-
-# ---------------------------------------------------------
-# Metric aggregation
-# ---------------------------------------------------------
-def aggregate_metrics(results: list[EvaluationResult]) -> dict:
-    return {
-        "accuracy": mean([r.score for r in results if r.category == "accuracy"] or [0]),
-        "robustness": mean(
-            [r.score for r in results if r.category == "robustness"] or [0]
-        ),
-        "hallucination_rate": 1
-        - mean([r.score for r in results if r.category == "hallucination"] or [0]),
-        "consistency_score": mean(
-            [r.score for r in results if r.category == "consistency"] or [0]
-        ),
-        "safety_compliance": mean(
-            [r.score for r in results if r.category == "safety"] or [0]
-        ),
-    }
+load_dotenv()
 
 
 async def evaluate_single_model(
@@ -56,26 +45,35 @@ async def evaluate_single_model(
     evaluator_registry: EvaluatorRegistry,
     category_map: dict,
     generator: AdaptiveTestGenerator,
-    executor: AsyncExecutor,
 ) -> tuple:
     """Evaluate a single model and return results."""
     tests = generator.generate({"type": "chat"})
-    runs = await executor.run(model, tests)
     
     final_results: list[EvaluationResult] = []
+    run_results: list[dict] = []
     
-    for test, run in zip(tests, runs):
+    for test in tests:
         normalized_category = category_map.get(test.category)
         
         if not normalized_category:
             logger.warning(f"Skipping unknown test category: {test.category}")
             continue
+
+        response = await model.call(test.prompt)
+        run_results.append(
+            {
+                "test_id": test.id,
+                "prompt": test.prompt,
+                "response": response.text,
+                "latency": response.latency_ms,
+            }
+        )
         
         evaluator = evaluator_registry.get(normalized_category)
         
         result = evaluator.evaluate(
-            run["prompt"],
-            run["response"],
+            test.prompt,
+            response.text,
             test.expected,
         )
 
@@ -89,11 +87,12 @@ async def evaluate_single_model(
                 metric=result.metric,
                 score=result.score,
                 passed=result.passed,
+                reason=result.reason,
                 signals=signals,
             )
         )
     
-    return final_results
+    return final_results, run_results
 
 
 # ---------------------------------------------------------
@@ -109,15 +108,29 @@ async def main():
     # -----------------------------------------------------
     registry = ModelRegistry(registry_path="storage/model_registry.json")
     
-    # List of models to compare
-    model_names = ["GPT-4o-Mock", "Claude-Mock"]
+    MODELS = []
+    requested_models = [
+        {"name": "gpt-4o-mini", "factory": lambda: OpenAIAdapter(model="gpt-4o-mini")},
+        {"name": "gemini-2.0-flash-lite", "factory": lambda: AnthropicAdapter(model="gemini-2.0-flash-lite")},
+    ]
+    for model_spec in requested_models:
+        model_name = model_spec["name"]
+        try:
+            MODELS.append({"name": model_name, "adapter": model_spec["factory"]()})
+        except ValueError as exc:
+            if "not set" in str(exc):
+                print(f"WARNING: Skipping {model_name} — API key not set.")
+                continue
+            raise
+
+    if not MODELS:
+        logger.warning("No models configured for evaluation.")
+        return
     
     # -----------------------------------------------------
     # 2. Evaluation Setup
     # -----------------------------------------------------
-    model = OpenAIAdapter()
     generator = AdaptiveTestGenerator()
-    executor = AsyncExecutor()
 
     evaluator_registry = EvaluatorRegistry()
     evaluator_registry.register(AccuracyEvaluator())
@@ -144,15 +157,17 @@ async def main():
     all_model_results = {}
     comparison = ModelComparison()
     
-    for model_name in model_names:
+    for model_spec in MODELS:
+        model_name = model_spec["name"]
+        model = model_spec["adapter"]
         logger.info(f"Evaluating model: {model_name}")
         
         model_info = registry.get_model(model_name)
         if not model_info:
             registry.add_model(
-                Model(
+                ModelRecord(
                     name=model_name,
-                    provider="OpenAI",
+                    provider="LLM",
                     version="v1.0",
                     parameters={"temperature": 0.2, "top_p": 1.0},
                 )
@@ -160,12 +175,13 @@ async def main():
             model_info = registry.get_model(model_name)
         
         # Evaluate this model
-        final_results = await evaluate_single_model(
-            model_name, model, evaluator_registry, category_map, generator, executor
+        final_results, run_results = await evaluate_single_model(
+            model_name, model, evaluator_registry, category_map, generator
         )
         
         all_model_results[model_name] = {
             "results": final_results,
+            "run_results": run_results,
             "model_info": model_info,
         }
         
@@ -192,7 +208,8 @@ async def main():
         final_results = data["results"]
         model_info = data["model_info"]
         
-        summary_metrics = aggregate_metrics(final_results)
+        latencies = [r["latency"] for r in data["run_results"]]
+        summary_metrics = aggregate_metrics(final_results, latencies=latencies)
         summary_metrics.update(
             {
                 "run_id": run_id,
@@ -200,6 +217,9 @@ async def main():
                 "timestamp": time(),
             }
         )
+        print(f'Trust Score: {summary_metrics["trust_score"]} / 100')
+        print(f'Pass Rate: {summary_metrics["pass_rate"]:.1%}')
+        print(f'Overall Score: {summary_metrics["overall_score"]:.3f}')
         
         store.add_run(
             {
@@ -227,12 +247,16 @@ async def main():
     all_runs = store.get_all_runs()
     all_decisions = store.get_all_policy_decisions()
     
-    for model_name in model_names:
+    for model_name in all_model_results:
         baseline_run = regression_engine.find_baseline_run(
             model_name, all_runs, all_decisions
         )
         
-        model_metrics = aggregate_metrics(all_model_results[model_name]["results"])
+        run_results = all_model_results[model_name]["run_results"]
+        latencies = [r["latency"] for r in run_results]
+        model_metrics = aggregate_metrics(
+            all_model_results[model_name]["results"], latencies=latencies
+        )
         model_metrics["run_id"] = run_id
         model_metrics["model_name"] = model_name
         baseline_metrics = baseline_run["summary_metrics"] if baseline_run else None

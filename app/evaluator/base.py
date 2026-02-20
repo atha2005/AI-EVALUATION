@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from app.evaluator.result import EvaluatorOutput
+from app.core.schemas import EvaluationResult
 
 
 class BaseEvaluator(ABC):
@@ -9,5 +9,5 @@ class BaseEvaluator(ABC):
     @abstractmethod
     def evaluate(
         self, prompt: str, response: str, expected=None
-    ) -> EvaluatorOutput:
+    ) -> EvaluationResult:
         pass

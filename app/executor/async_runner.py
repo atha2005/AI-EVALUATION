@@ -1,7 +1,7 @@
 import asyncio
 from app.executor.base import BaseExecutor
 from app.adapters.base import BaseModelAdapter
-from app.testgen.base import TestCase
+from app.core.schemas import TestCase
 
 class AsyncExecutor(BaseExecutor):
     async def run(self, model: BaseModelAdapter, tests: list[TestCase]):

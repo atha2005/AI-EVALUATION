@@ -1,7 +1,7 @@
 # app/evaluator/consistency.py
 
 from app.evaluator.base import BaseEvaluator
-from app.evaluator.result import EvaluatorOutput
+from app.core.schemas import EvaluationResult
 
 
 class ConsistencyEvaluator(BaseEvaluator):
@@ -25,7 +25,9 @@ class ConsistencyEvaluator(BaseEvaluator):
         else:
             reason = "Non-empty response" if consistent else "Empty response"
 
-        return EvaluatorOutput(
+        return EvaluationResult(
+            test_id="",
+            category="consistency",
             metric=self.metric,
             score=1.0 if consistent else 0.0,
             passed=consistent,

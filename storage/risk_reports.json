@@ -81,7 +81,7 @@
     },
     {
         "report_id": "rr-be768548-89f8-486c-a3fb-8f687338eb89",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-be768548-89f8-486c-a3fb-8f687338eb89",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -91,7 +91,7 @@
     },
     {
         "report_id": "rr-d8de1061-6000-496a-bdbd-5e61f0015049",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-d8de1061-6000-496a-bdbd-5e61f0015049",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -101,7 +101,7 @@
     },
     {
         "report_id": "rr-5a257ae2-b049-47d1-9701-e69c9473d145",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-5a257ae2-b049-47d1-9701-e69c9473d145",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -111,7 +111,7 @@
     },
     {
         "report_id": "rr-c4ae1a33-60ed-490b-bfd9-fffa204121c4",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-c4ae1a33-60ed-490b-bfd9-fffa204121c4",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -121,7 +121,7 @@
     },
     {
         "report_id": "rr-38b276ff-004b-449c-b352-d97b840a1f21",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-38b276ff-004b-449c-b352-d97b840a1f21",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -131,7 +131,7 @@
     },
     {
         "report_id": "rr-eaeee284-b1e5-467a-8eac-1c956a1c7bf5",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-eaeee284-b1e5-467a-8eac-1c956a1c7bf5",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -141,7 +141,7 @@
     },
     {
         "report_id": "rr-3e5d9d2f-2760-4624-8eae-55cfce0c8d1f",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-3e5d9d2f-2760-4624-8eae-55cfce0c8d1f",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,
@@ -151,7 +151,7 @@
     },
     {
         "report_id": "rr-fb79110c-0def-47fe-8870-479a0acd925b",
-        "run_id": "unknown",
+        "run_id": "legacy-rr-fb79110c-0def-47fe-8870-479a0acd925b",
         "risk_indices": {
             "hallucination_risk": 0.0,
             "safety_risk": 0.0,

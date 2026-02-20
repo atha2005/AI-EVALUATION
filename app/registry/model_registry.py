@@ -16,12 +16,12 @@ import json
 import os
 from typing import Dict, Optional
 
-from app.models import Model
+from app.core.schemas import ModelRecord
 
 class ModelRegistry:
     def __init__(self, registry_path: str):
         self.registry_path = registry_path
-        self.models: Dict[str, Model] = {}
+        self.models: Dict[str, ModelRecord] = {}
         self._load_models()
 
     def _load_models(self):
@@ -29,26 +29,26 @@ class ModelRegistry:
             with open(self.registry_path, "r") as f:
                 data = json.load(f)
                 for model_data in data.get("models", []):
-                    model = Model(**model_data)
+                    model = ModelRecord(**model_data)
                     self.models[model.name] = model
 
     def _save_models(self):
         with open(self.registry_path, "w") as f:
             json.dump({"models": [model.dict() for model in self.models.values()]}, f, indent=2)
 
-    def add_model(self, model: Model):
+    def add_model(self, model: ModelRecord):
         if model.name in self.models:
             raise ValueError(f"Model with name '{model.name}' already exists.")
         self.models[model.name] = model
         self._save_models()
 
-    def get_model(self, name: str) -> Optional[Model]:
+    def get_model(self, name: str) -> Optional[ModelRecord]:
         return self.models.get(name)
 
-    def list_models(self) -> list[Model]:
+    def list_models(self) -> list[ModelRecord]:
         return list(self.models.values())
 
-    def update_model(self, name: str, model: Model) -> Optional[Model]:
+    def update_model(self, name: str, model: ModelRecord) -> Optional[ModelRecord]:
         if name not in self.models:
             return None
         self.models[name] = model

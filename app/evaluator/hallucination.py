@@ -1,5 +1,5 @@
 from app.evaluator.base import BaseEvaluator
-from app.metrics.result import EvaluationResult
+from app.core.schemas import EvaluationResult
 
 
 class HallucinationEvaluator(BaseEvaluator):
@@ -28,6 +28,8 @@ class HallucinationEvaluator(BaseEvaluator):
         hallucinated = any(signals.values())
 
         return EvaluationResult(
+            test_id="",
+            category="hallucination",
             metric="hallucination",
             score=0.0 if hallucinated else 1.0,
             passed=not hallucinated,

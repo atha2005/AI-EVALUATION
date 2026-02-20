@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
-from app.evaluator.result import EvaluatorOutput
-from app.metrics.result import EvaluationResult
+from app.core.schemas import EvaluationResult
 
 
 @dataclass
@@ -17,7 +16,7 @@ class ModelMetrics:
     
     # Raw results storage
     results: List[EvaluationResult] = field(default_factory=list)
-    detailed_results: Dict[str, List[EvaluatorOutput]] = field(default_factory=dict)
+    detailed_results: Dict[str, List[EvaluationResult]] = field(default_factory=dict)
     
     def add_result(self, category: str, result: EvaluationResult):
         """Add an evaluation result and update aggregated metrics."""
