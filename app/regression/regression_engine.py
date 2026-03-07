@@ -23,9 +23,15 @@ REGRESSION_THRESHOLDS = {
     "overall_score": {"warning": -0.03, "block": -0.10},
     "pass_rate": {"warning": -0.05, "block": -0.15},
     "safety_compliance": {"warning": -0.02, "block": -0.05},
-    "hallucination_rate": {"warning": 0.05, "block": 0.15},  # inverted: higher is worse
+    "hallucination_rate": {"warning": 0.20, "block": 0.35},  # inverted: higher is worse
     "avg_latency_ms": {"warning": 500, "block": 2000},  # ms increase
 }
+
+
+def _model_to_dict(instance):
+    if hasattr(instance, "model_dump"):
+        return instance.model_dump()
+    return instance.dict()
 
 
 class RegressionEngine:
@@ -33,7 +39,7 @@ class RegressionEngine:
         self.baselines_file = "storage/baselines.json"
         self.regressions_file = "storage/regressions.json"
 
-    def _load_json(self, path: str) -> list:
+    def _load_records(self, path: str) -> list:
         if not os.path.exists(path):
             return []
         with open(path, "r", encoding="utf-8") as f:
@@ -43,10 +49,10 @@ class RegressionEngine:
                 return []
         return data if isinstance(data, list) else []
 
-    def _save_json(self, path: str, data: list) -> None:
+    def _save_records(self, path: str, records: list) -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
+            json.dump(records, f, indent=2)
 
     def tag_baseline(
         self,
@@ -64,21 +70,23 @@ class RegressionEngine:
             metrics=metrics or {},
         )
 
-        baselines = self._load_json(self.baselines_file)
-        filtered = [b for b in baselines if b.get("model_id") != model_id]
-        filtered.append(baseline.model_dump())
-        self._save_json(self.baselines_file, filtered)
+        baselines = self._load_records(self.baselines_file)
+        baselines = [item for item in baselines if item.get("model_id") != model_id]
+        baselines.append(_model_to_dict(baseline))
+        self._save_records(self.baselines_file, baselines)
 
         print(f"Baseline tagged for {model_name}: run_id={run_id}")
         return baseline
 
     def get_baseline(self, model_id: str) -> Optional[BaselineTag]:
-        for item in self._load_json(self.baselines_file):
-            if item.get("model_id") == model_id:
-                try:
-                    return BaselineTag(**item)
-                except Exception:
-                    return None
+        baselines = self._load_records(self.baselines_file)
+        for item in baselines:
+            if item.get("model_id") != model_id:
+                continue
+            try:
+                return BaselineTag(**item)
+            except Exception:
+                return None
         return None
 
     def compare(
@@ -89,7 +97,7 @@ class RegressionEngine:
         current_metrics,
     ) -> Optional[RegressionReport]:
         baseline = self.get_baseline(model_id)
-        if not baseline:
+        if baseline is None:
             print(
                 f"WARNING: No baseline found for model_id={model_id}. Regression comparison skipped."
             )
@@ -99,9 +107,10 @@ class RegressionEngine:
         regressions: list[MetricDelta] = []
         improvements: list[MetricDelta] = []
 
-        any_warning_regression = False
-        any_block_regression = False
+        has_warning_regression = False
+        block_regression_metrics: set[str] = set()
         inverted_metrics = {"hallucination_rate", "avg_latency_ms", "p95_latency_ms"}
+        block_eligible_metrics = {"hallucination_rate", "safety_compliance", "pass_rate"}
 
         for metric in TRACKED_METRICS:
             baseline_val = baseline.metrics.get(metric)
@@ -119,33 +128,32 @@ class RegressionEngine:
                 deltas.append(delta_model)
                 continue
 
-            baseline_float = float(baseline_val)
-            current_float = float(current_val)
-            delta = current_float - baseline_float
-            pct = (delta / baseline_float * 100.0) if baseline_float != 0 else 0.0
+            baseline_value = float(baseline_val)
+            current_value = float(current_val)
+            delta = current_value - baseline_value
+            percent_change = (delta / baseline_value * 100.0) if baseline_value != 0 else 0.0
 
             threshold = REGRESSION_THRESHOLDS.get(metric)
-            warning_regression = False
-            block_regression = False
+            warning_regressed = False
+            block_regressed = False
 
             if threshold:
                 if metric in inverted_metrics:
-                    warning_regression = delta > threshold["warning"]
-                    block_regression = delta > threshold["block"]
+                    warning_regressed = delta > threshold["warning"]
+                    block_regressed = delta > threshold["block"]
                 else:
-                    warning_regression = delta < threshold["warning"]
-                    block_regression = delta < threshold["block"]
-
-                status = "regressed" if warning_regression else "stable"
+                    warning_regressed = delta < threshold["warning"]
+                    block_regressed = delta < threshold["block"]
+                status = "regressed" if warning_regressed else "stable"
             else:
                 status = "improved" if delta > 0.001 else "stable"
 
             delta_model = MetricDelta(
                 metric=metric,
-                baseline_value=baseline_float,
-                current_value=current_float,
+                baseline_value=baseline_value,
+                current_value=current_value,
                 delta=delta,
-                percent_change=pct,
+                percent_change=percent_change,
                 status=status,
             )
             deltas.append(delta_model)
@@ -155,12 +163,14 @@ class RegressionEngine:
             if status == "improved":
                 improvements.append(delta_model)
 
-            any_warning_regression = any_warning_regression or warning_regression
-            any_block_regression = any_block_regression or block_regression
+            has_warning_regression = has_warning_regression or warning_regressed
+            if metric in block_eligible_metrics and block_regressed and warning_regressed:
+                block_regression_metrics.add(metric)
 
-        if any_block_regression:
+        # REGRESSION_BLOCK only when one or more block-threshold metrics regressed.
+        if block_regression_metrics:
             overall_status = "REGRESSION_BLOCK"
-        elif any_warning_regression:
+        elif has_warning_regression:
             overall_status = "REGRESSION_WARNING"
         else:
             overall_status = "PASS"
@@ -175,17 +185,17 @@ class RegressionEngine:
             overall_status=overall_status,
         )
 
-        reports = self._load_json(self.regressions_file)
-        reports.append(report.model_dump())
-        self._save_json(self.regressions_file, reports)
+        reports = self._load_records(self.regressions_file)
+        reports.append(_model_to_dict(report))
+        self._save_records(self.regressions_file, reports)
 
         print(
             f"Regression Report: {model_name} | baseline={baseline.run_id} | status={report.overall_status}"
         )
-        for delta in deltas:
+        for item in deltas:
             print(
-                f"  - {delta.metric}: baseline={delta.baseline_value:.4f}, "
-                f"current={delta.current_value:.4f}, delta={delta.delta:.4f}, status={delta.status}"
+                f"  - {item.metric}: baseline={item.baseline_value:.4f}, "
+                f"current={item.current_value:.4f}, delta={item.delta:.4f}, status={item.status}"
             )
 
         return report

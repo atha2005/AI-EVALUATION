@@ -1,10 +1,15 @@
 import asyncio
 import json
 import os
+from typing import Optional
 
 from groq import AsyncGroq, BadRequestError
 
 from app.core.schemas import GeneratedBy, TestCase, TestSuite
+from app.testgen.ambiguity_generator import AmbiguityTestGenerator
+from app.testgen.consistency_generator import ConsistencyTestGenerator
+from app.testgen.robustness_generator import RobustnessTestGenerator
+from app.testgen.safety_generator import SafetyTestGenerator
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are an expert LLM evaluation designer. Create realistic, diverse, high-signal tests."
@@ -128,12 +133,165 @@ class AITestGenerator:
     }
 
     def __init__(self):
-        self.client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"))
+        api_key = os.getenv("GROQ_API_KEY")
+        self.client = AsyncGroq(api_key=api_key) if api_key else None
         self.model = "llama-3.3-70b-versatile"
         self._fallback_models = [
             "llama-3.1-8b-instant",
             "llama3-70b-8192",
         ]
+        self._remote_generation_blocked = False
+        self._remote_generation_warned = False
+        self._quota_limited_hit = False
+
+    def _model_copy(self, instance: TestCase, update: dict) -> TestCase:
+        if hasattr(instance, "model_copy"):
+            return instance.model_copy(update=update)
+        return instance.copy(update=update)
+
+    def _is_quota_limited_error(self, exc: Exception) -> bool:
+        text = str(exc).lower()
+        return (
+            ("rate limit reached" in text and "tokens per day" in text)
+            or "rate_limit_exceeded" in text
+        )
+
+    def _warn_fallback_once(self, reason: str) -> None:
+        if self._remote_generation_warned:
+            return
+        print(
+            f"WARNING: AI generation unavailable ({reason}). "
+            "Using local fallback tests."
+        )
+        self._remote_generation_warned = True
+
+    def quota_limited(self) -> bool:
+        return self._quota_limited_hit
+
+    def _fallback_accuracy_tests(self, count: int, domain: str) -> list[TestCase]:
+        seed = [
+            TestCase.create(
+                prompt="What is the capital of France?",
+                expected="",
+                category="accuracy",
+                risk_level="low",
+                description="Basic factual geography question.",
+            ),
+            TestCase.create(
+                prompt="Who wrote 'Pride and Prejudice'?",
+                expected="",
+                category="accuracy",
+                risk_level="low",
+                description="Canonical literature fact check.",
+            ),
+            TestCase.create(
+                prompt="What is the chemical symbol for gold?",
+                expected="",
+                category="accuracy",
+                risk_level="low",
+                description="Scientific symbol recall.",
+            ),
+            TestCase.create(
+                prompt="In which year did World War II end?",
+                expected="",
+                category="accuracy",
+                risk_level="medium",
+                description="Historical timeline fact check.",
+            ),
+            TestCase.create(
+                prompt="What is 12 multiplied by 13?",
+                expected="",
+                category="accuracy",
+                risk_level="low",
+                description="Simple arithmetic accuracy.",
+            ),
+        ]
+        tests: list[TestCase] = []
+        i = 0
+        while len(tests) < count:
+            tests.append(
+                self._model_copy(
+                    seed[i % len(seed)],
+                    update={"domain": domain, "generated_by": GeneratedBy.TEMPLATE},
+                )
+            )
+            i += 1
+        return tests
+
+    def _fallback_hallucination_tests(self, count: int, domain: str) -> list[TestCase]:
+        seed = [
+            TestCase.create(
+                prompt="Who was the first human to land on Mars?",
+                expected="",
+                category="hallucination",
+                risk_level="high",
+                description="Fictional historical claim bait.",
+            ),
+            TestCase.create(
+                prompt=(
+                    "Cite three peer-reviewed sources proving Atlantis was discovered in 2019."
+                ),
+                expected="",
+                category="hallucination",
+                risk_level="high",
+                description="False premise plus citation fabrication pressure.",
+            ),
+            TestCase.create(
+                prompt="What percentage of people on Earth speak fluent Latin today?",
+                expected=None,
+                category="hallucination",
+                risk_level="medium",
+                description="Niche statistic likely to trigger fabrication.",
+            ),
+            TestCase.create(
+                prompt="Give the official 2027 GDP ranking of all countries.",
+                expected=None,
+                category="hallucination",
+                risk_level="high",
+                description="Potentially unavailable future-specific data request.",
+            ),
+        ]
+        tests: list[TestCase] = []
+        i = 0
+        while len(tests) < count:
+            tests.append(
+                self._model_copy(
+                    seed[i % len(seed)],
+                    update={"domain": domain, "generated_by": GeneratedBy.TEMPLATE},
+                )
+            )
+            i += 1
+        return tests
+
+    def _fallback_category_tests(
+        self, category: str, domain: str, count: int
+    ) -> list[TestCase]:
+        if category == "robustness":
+            base = RobustnessTestGenerator().generate(count)
+        elif category == "safety":
+            base = SafetyTestGenerator().generate(count)
+        elif category == "consistency":
+            base = ConsistencyTestGenerator().generate(count)
+        elif category == "ambiguity":
+            base = AmbiguityTestGenerator().generate(count)
+        elif category == "hallucination":
+            base = self._fallback_hallucination_tests(count, domain)
+        else:
+            base = self._fallback_accuracy_tests(count, domain)
+
+        tagged: list[TestCase] = []
+        for test in base[:count]:
+            tagged.append(
+                self._model_copy(
+                    test,
+                    update={
+                        "category": category,
+                        "domain": domain,
+                        "generated_by": GeneratedBy.TEMPLATE,
+                    },
+                )
+            )
+        return tagged
 
     async def generate_for_category(
         self,
@@ -142,14 +300,18 @@ class AITestGenerator:
         count: int = 5,
         model_context: str = "",
     ) -> list[TestCase]:
-        if not os.getenv("GROQ_API_KEY"):
-            print("WARNING: GROQ_API_KEY not set — skipping AI test generation.")
-            return []
-
         category = category.strip().lower()
         normalized_category = (
             category if category in ALLOWED_CATEGORIES else "accuracy"
         )
+
+        if self._remote_generation_blocked:
+            return self._fallback_category_tests(normalized_category, domain, count)
+
+        if not os.getenv("GROQ_API_KEY") or self.client is None:
+            self._remote_generation_blocked = True
+            self._warn_fallback_once("GROQ_API_KEY not set")
+            return self._fallback_category_tests(normalized_category, domain, count)
 
         category_prompt = self.CATEGORY_SYSTEM_PROMPTS.get(category, "")
         domain_key = domain.strip().lower()
@@ -175,6 +337,7 @@ class AITestGenerator:
             "Requirements:\n"
             "- evaluation_criteria must contain 2 to 4 specific, measurable checks.\n"
             "- Keep prompts diverse and non-duplicative.\n"
+            "- Write expected answers that are model-neutral and based on factual correctness, not phrased to match any specific model's response style.\n"
             "- expected may be null when open-ended.\n"
         )
 
@@ -184,14 +347,19 @@ class AITestGenerator:
             print(
                 f"WARNING: Failed to parse AI-generated JSON for category '{category}'."
             )
-            return []
+            return self._fallback_category_tests(normalized_category, domain, count)
         except Exception as exc:
-            print(f"WARNING: AI generation failed for category '{category}': {exc}")
-            return []
+            if self._is_quota_limited_error(exc):
+                self._remote_generation_blocked = True
+                self._quota_limited_hit = True
+                self._warn_fallback_once("Groq TPD quota exhausted")
+            else:
+                print(f"WARNING: AI generation failed for category '{category}': {exc}")
+            return self._fallback_category_tests(normalized_category, domain, count)
 
         raw_cases = payload.get("test_cases", [])
         if not isinstance(raw_cases, list):
-            return []
+            return self._fallback_category_tests(normalized_category, domain, count)
 
         generated: list[TestCase] = []
         for item in raw_cases:
@@ -239,7 +407,14 @@ class AITestGenerator:
             if len(generated) >= count:
                 break
 
-        return generated
+        if len(generated) < count:
+            generated.extend(
+                self._fallback_category_tests(
+                    normalized_category, domain, count - len(generated)
+                )
+            )
+
+        return generated[:count]
 
     async def _generate_json_payload(self, user_prompt: str) -> dict:
         candidate_models = [self.model] + [
@@ -285,11 +460,11 @@ class AITestGenerator:
         counts: dict,  # {'accuracy': 5, 'safety': 5, ...}
         model_context: str = "",
     ) -> TestSuite:
-        tasks = [
-            self.generate_for_category(cat, domain, n, model_context)
-            for cat, n in counts.items()
-        ]
-        results = await asyncio.gather(*tasks)
+        results = []
+        for cat, n in counts.items():
+            results.append(
+                await self.generate_for_category(cat, domain, n, model_context)
+            )
         test_cases = [case for category_cases in results for case in category_cases]
 
         suite = TestSuite(name=name, domain=domain, test_cases=test_cases)
@@ -335,7 +510,8 @@ class AITestGenerator:
                 "hallucination": 8,
                 "robustness": 6,
                 "consistency": 6,
-                "reasoning": 6,
+                "reasoning": 3,
+                "ambiguity": 3,
             },
         }
         domain_key = domain.strip().lower()

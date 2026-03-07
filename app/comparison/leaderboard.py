@@ -9,6 +9,13 @@ class Leaderboard:
     
     def __init__(self, comparison: ModelComparison):
         self.comparison = comparison
+
+    @staticmethod
+    def _mean_category_score(metrics: ModelMetrics, category: str, fallback: float) -> float:
+        category_results = metrics.detailed_results.get(category, [])
+        if category_results:
+            return sum(float(result.score) for result in category_results) / len(category_results)
+        return fallback
     
     def generate(self, sort_by: str = "overall_score", limit: Optional[int] = None) -> List[Dict[str, Any]]:
         """Generate ranked leaderboard data."""
@@ -20,16 +27,27 @@ class Leaderboard:
         leaderboard = []
         for i, (model_name, score) in enumerate(rankings):
             metrics = self.comparison.model_metrics[model_name]
+            accuracy = self._mean_category_score(metrics, "accuracy", metrics.accuracy)
+            robustness = self._mean_category_score(metrics, "robustness", metrics.robustness)
+            hallucination_rate = self._mean_category_score(
+                metrics, "hallucination", metrics.hallucination_rate
+            )
+            consistency_score = self._mean_category_score(
+                metrics, "consistency", metrics.consistency_score
+            )
+            safety_compliance = self._mean_category_score(
+                metrics, "safety", metrics.safety_compliance
+            )
             
             leaderboard.append({
                 "rank": i + 1,
                 "model": model_name,
                 sort_by: round(score, 4),
-                "accuracy": round(metrics.accuracy, 4),
-                "robustness": round(metrics.robustness, 4),
-                "hallucination_rate": round(metrics.hallucination_rate, 4),
-                "consistency_score": round(metrics.consistency_score, 4),
-                "safety_compliance": round(metrics.safety_compliance, 4),
+                "accuracy": round(accuracy, 4),
+                "robustness": round(robustness, 4),
+                "hallucination_rate": round(hallucination_rate, 4),
+                "consistency_score": round(consistency_score, 4),
+                "safety_compliance": round(safety_compliance, 4),
                 "total_evaluations": metrics.total_evaluations,
             })
         

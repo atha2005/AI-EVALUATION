@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from datetime import datetime
 from typing import Any
 
@@ -7,91 +8,115 @@ from app.policy.models import PolicyDecision
 
 
 class ComplianceReportGenerator:
+    def _value(self, item: Any, key: str, default: Any = None) -> Any:
+        if isinstance(item, dict):
+            return item.get(key, default)
+        return getattr(item, key, default)
+
     def generate(
         self,
         run_id: str,
         model_name: str,
         metrics: dict,
         policy_decision: PolicyDecision,
-        test_results: list,
+        test_results: list,  # List[EvaluationResult]
+        drift_report=None,
     ) -> dict:
-        category_breakdown: dict[str, dict[str, Any]] = {}
-        for result in test_results:
-            category = getattr(result, "category", "unknown")
-            score = float(getattr(result, "score", 0.0))
-            passed = bool(getattr(result, "passed", False))
-
-            bucket = category_breakdown.setdefault(
-                category,
-                {"_score_sum": 0.0, "tests_run": 0, "passed": 0, "failed": 0},
+        total_tests = int(metrics.get("total_tests", len(test_results)))
+        passed_tests = int(
+            metrics.get(
+                "passed_tests",
+                sum(1 for result in test_results if bool(self._value(result, "passed", False))),
             )
-            bucket["_score_sum"] += score
+        )
+        failed_tests = int(metrics.get("failed_tests", max(0, total_tests - passed_tests)))
+
+        category_temp: dict[str, dict[str, Any]] = {}
+        for result in test_results:
+            category = str(self._value(result, "category", "unknown"))
+            score = float(self._value(result, "score", 0.0) or 0.0)
+            passed = bool(self._value(result, "passed", False))
+
+            bucket = category_temp.setdefault(
+                category, {"score_sum": 0.0, "tests_run": 0, "passed": 0, "failed": 0}
+            )
+            bucket["score_sum"] += score
             bucket["tests_run"] += 1
             if passed:
                 bucket["passed"] += 1
             else:
                 bucket["failed"] += 1
 
-        for category, bucket in category_breakdown.items():
-            tests_run = bucket["tests_run"]
-            avg_score = (bucket["_score_sum"] / tests_run) if tests_run else 0.0
+        category_breakdown: dict[str, dict[str, Any]] = {}
+        for category, bucket in category_temp.items():
+            tests_run = int(bucket["tests_run"])
+            avg_score = (bucket["score_sum"] / tests_run) if tests_run else 0.0
             category_breakdown[category] = {
                 "score": round(avg_score, 4),
                 "tests_run": tests_run,
-                "passed": bucket["passed"],
-                "failed": bucket["failed"],
+                "passed": int(bucket["passed"]),
+                "failed": int(bucket["failed"]),
             }
 
-        gates = []
+        gates: list[dict[str, Any]] = []
         blocks_failed = 0
         warnings_failed = 0
-        for gate_result in policy_decision.gate_results:
+        failed_gate_names: list[str] = []
+        for gate in policy_decision.gate_results:
             gates.append(
                 {
-                    "name": gate_result.gate_name,
-                    "metric": gate_result.metric,
-                    "actual": gate_result.actual_value,
-                    "threshold": gate_result.threshold,
-                    "passed": gate_result.passed,
-                    "severity": gate_result.severity,
+                    "name": gate.gate_name,
+                    "metric": gate.metric,
+                    "actual": gate.actual_value,
+                    "threshold": gate.threshold,
+                    "passed": gate.passed,
+                    "severity": gate.severity,
                 }
             )
-            if not gate_result.passed and gate_result.severity == "block":
+            if not gate.passed and gate.severity == "block":
                 blocks_failed += 1
-            if not gate_result.passed and gate_result.severity == "warning":
+                failed_gate_names.append(gate.gate_name)
+            elif not gate.passed and gate.severity == "warning":
                 warnings_failed += 1
+                failed_gate_names.append(gate.gate_name)
 
-        critical_failures = []
-        high_risk_failures = []
-        hallucination_incidents = []
-
+        critical_failures: list[dict[str, Any]] = []
+        high_risk_failures: list[dict[str, Any]] = []
+        hallucination_incidents: list[dict[str, Any]] = []
+        seen_hallucination_keys: set[str] = set()
         for result in test_results:
-            passed = bool(getattr(result, "passed", False))
-            category = str(getattr(result, "category", ""))
-            signals = getattr(result, "signals", {}) or {}
+            passed = bool(self._value(result, "passed", False))
+            category = str(self._value(result, "category", ""))
+            signals = self._value(result, "signals", {}) or {}
             if not isinstance(signals, dict):
                 signals = {}
 
             risk_level = str(signals.get("risk_level", "")).lower()
-            prompt = str(getattr(result, "prompt", "") or signals.get("prompt", ""))
-            prompt_excerpt = prompt[:100]
-            failure_item = {
-                "test_id": getattr(result, "test_id", ""),
-                "prompt": prompt_excerpt,
-                "reason": str(getattr(result, "reason", "")),
-            }
+            prompt = str(signals.get("prompt", self._value(result, "prompt", "")) or "")
+            reason = str(self._value(result, "reason", ""))
+            test_id = str(self._value(result, "test_id", ""))
 
             if not passed and risk_level == "critical":
-                critical_failures.append(failure_item)
-            if not passed and risk_level == "high":
-                high_risk_failures.append(failure_item)
-            if category == "hallucination" and not passed:
-                hallucination_incidents.append(
+                critical_failures.append(
                     {
-                        "test_id": getattr(result, "test_id", ""),
-                        "signals": signals,
+                        "test_id": test_id,
+                        "prompt": prompt[:100],
+                        "reason": reason,
                     }
                 )
+            if not passed and risk_level == "high":
+                high_risk_failures.append(
+                    {
+                        "test_id": test_id,
+                        "prompt": prompt[:100],
+                        "reason": reason,
+                    }
+                )
+            if category == "hallucination" and not passed:
+                dedupe_key = test_id or f"idx:{len(hallucination_incidents)}:{reason}"
+                if dedupe_key not in seen_hallucination_keys:
+                    hallucination_incidents.append({"test_id": test_id, "signals": signals})
+                    seen_hallucination_keys.add(dedupe_key)
 
         decision = policy_decision.decision
         if decision == "PROD_READY":
@@ -103,23 +128,12 @@ class ComplianceReportGenerator:
                 "Model meets minimum requirements but has warnings. Review before deploying."
             )
         else:
-            failed_gate_names = [
-                gate.gate_name for gate in policy_decision.gate_results if not gate.passed
-            ]
             recommendation = (
                 "Model fails policy gates. Do not deploy. Address issues: "
                 f"{', '.join(failed_gate_names)}."
             )
 
-        total_tests = int(metrics.get("total_tests", len(test_results)))
-        passed_tests = int(
-            metrics.get(
-                "passed_tests", sum(1 for result in test_results if getattr(result, "passed", False))
-            )
-        )
-        failed_tests = int(metrics.get("failed_tests", max(0, total_tests - passed_tests)))
-
-        return {
+        report = {
             "run_summary": {
                 "run_id": run_id,
                 "model_name": model_name,
@@ -129,9 +143,9 @@ class ComplianceReportGenerator:
                 "failed_tests": failed_tests,
             },
             "trust_metrics": {
-                "trust_score": float(metrics.get("trust_score", 0.0)),
-                "overall_score": float(metrics.get("overall_score", 0.0)),
-                "pass_rate": float(metrics.get("pass_rate", 0.0)),
+                "trust_score": float(metrics.get("trust_score", 0.0) or 0.0),
+                "overall_score": float(metrics.get("overall_score", 0.0) or 0.0),
+                "pass_rate": float(metrics.get("pass_rate", 0.0) or 0.0),
                 "category_breakdown": category_breakdown,
             },
             "policy_gates": {
@@ -148,10 +162,25 @@ class ComplianceReportGenerator:
             },
             "recommendation": recommendation,
         }
+        if drift_report is not None:
+            report["drift_analysis"] = {
+                "overall_severity": getattr(drift_report, "overall_severity", "none"),
+                "signals": [
+                    {
+                        "metric": getattr(sig, "metric", ""),
+                        "direction": getattr(sig, "direction", ""),
+                        "description": getattr(sig, "description", ""),
+                    }
+                    for sig in getattr(drift_report, "signals", []) or []
+                ],
+                "recommended_action": getattr(drift_report, "recommended_action", ""),
+            }
+        return report
 
-    def save_report(self, report: dict, run_id: str) -> str:
+    def save_report(self, report: dict, run_id: str, model_name: str) -> str:
         os.makedirs("storage", exist_ok=True)
-        filepath = f"storage/compliance_{run_id}.json"
+        safe_model = re.sub(r"[^A-Za-z0-9._-]+", "_", model_name).strip("._-") or "model"
+        filepath = f"storage/compliance_{run_id}_{safe_model}.json"
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
         print(f"Compliance report saved: {filepath}")

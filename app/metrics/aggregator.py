@@ -38,6 +38,7 @@ Doctests:
 (300.0, 300.0, 400.0, 400.0)
 """
 
+import math
 from statistics import mean
 from typing import Optional
 
@@ -120,8 +121,17 @@ class MetricsAggregator:
             trust_score -= 10.0
         trust_score = round(max(0.0, min(trust_score, 100.0)), 2)
 
-        if latencies:
-            sorted_latencies = sorted(latencies)
+        sanitized_latencies: list[float] = []
+        for value in latencies or []:
+            try:
+                parsed = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(parsed):
+                sanitized_latencies.append(parsed)
+
+        if sanitized_latencies:
+            sorted_latencies = sorted(sanitized_latencies)
             n = len(sorted_latencies)
 
             def percentile(percent: float) -> float:

@@ -28,6 +28,7 @@ class OpenAIAdapter(BaseAdapter):
             api_key=api_key,
             base_url="https://api.groq.com/openai/v1",
         )
+        self._request_timeout_s = 30.0
 
     async def call(
         self,
@@ -45,11 +46,15 @@ class OpenAIAdapter(BaseAdapter):
         for attempt in range(3):
             started_at = time.time()
             try:
-                response = await self._client.chat.completions.create(
-                    model=self._model,
-                    messages=messages,
-                    max_tokens=max_tokens,
-                    temperature=temperature,
+                response = await asyncio.wait_for(
+                    self._client.chat.completions.create(
+                        model=self._model,
+                        messages=messages,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        timeout=self._request_timeout_s,
+                    ),
+                    timeout=self._request_timeout_s + 1.0,
                 )
                 latency_ms = (time.time() - started_at) * 1000
 
@@ -78,7 +83,7 @@ class OpenAIAdapter(BaseAdapter):
                     finish_reason=finish_reason,
                     error=None,
                 )
-            except (RateLimitError, APITimeoutError, APIConnectionError) as exc:
+            except (RateLimitError, APITimeoutError, APIConnectionError, TimeoutError) as exc:
                 if attempt == 2:
                     return ModelResponse(
                         text="",

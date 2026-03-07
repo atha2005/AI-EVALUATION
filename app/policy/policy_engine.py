@@ -1,6 +1,6 @@
 import json
 import os
-from typing import List, Optional
+from typing import Optional
 
 from app.policy.models import (
     DEFAULT_RULESET,
@@ -8,6 +8,15 @@ from app.policy.models import (
     PolicyDecision,
     PolicyRuleset,
 )
+
+
+def _model_to_dict(instance):
+    if hasattr(instance, "model_dump"):
+        return instance.model_dump()
+    if hasattr(instance, "dict"):
+        return instance.dict()
+    # Last-resort fallback for non-Pydantic objects.
+    return dict(getattr(instance, "__dict__", {}))
 
 
 class PolicyEngine:
@@ -25,8 +34,17 @@ class PolicyEngine:
         if operator == "lt":
             return actual < threshold
         if operator == "eq":
-            return abs(actual - threshold) < 1e-9
+            return actual == threshold
         raise ValueError(f"Unsupported operator: {operator}")
+
+    def _safe_float(self, raw_value) -> Optional[float]:
+        try:
+            value = float(raw_value)
+        except (TypeError, ValueError):
+            return None
+        if value != value or value in (float("inf"), float("-inf")):
+            return None
+        return value
 
     def evaluate(
         self,
@@ -35,10 +53,12 @@ class PolicyEngine:
         model_id: str,
         model_name: str,
     ) -> PolicyDecision:
-        if not run_id or not run_id.strip() or run_id.strip().lower() == "unknown":
-            raise ValueError("run_id must be a non-empty value and cannot be 'unknown'")
+        if not run_id or not run_id.strip():
+            raise ValueError("run_id must be non-empty")
+        if run_id.strip().lower() == "unknown":
+            raise ValueError("run_id must not be 'unknown'")
 
-        gate_results: List[GateResult] = []
+        gate_results: list[GateResult] = []
         has_block_failure = False
         has_warning_failure = False
 
@@ -46,13 +66,14 @@ class PolicyEngine:
             if not gate.enabled:
                 continue
 
-            raw_actual = metrics.get(gate.metric, 0.0)
-            try:
-                actual = float(raw_actual)
-            except (TypeError, ValueError):
-                actual = 0.0
-
-            passed = self._compare(actual, gate.operator, gate.threshold)
+            actual = self._safe_float(metrics.get(gate.metric))
+            if actual is None:
+                # Missing/invalid metrics should never silently pass policy gates.
+                passed = False
+                actual_value = 0.0
+            else:
+                passed = self._compare(actual, gate.operator, gate.threshold)
+                actual_value = actual
             if not passed and gate.severity == "block":
                 has_block_failure = True
             if not passed and gate.severity == "warning":
@@ -63,7 +84,7 @@ class PolicyEngine:
                     gate_id=gate.id,
                     gate_name=gate.name,
                     metric=gate.metric,
-                    actual_value=actual,
+                    actual_value=actual_value,
                     threshold=gate.threshold,
                     operator=gate.operator,
                     passed=passed,
@@ -103,21 +124,21 @@ class PolicyEngine:
     def _persist_decision(self, decision: PolicyDecision) -> None:
         os.makedirs(os.path.dirname(self.decisions_file), exist_ok=True)
 
-        existing: list = []
+        records: list = []
         if os.path.exists(self.decisions_file):
             with open(self.decisions_file, "r", encoding="utf-8") as f:
                 try:
                     loaded = json.load(f)
                     if isinstance(loaded, list):
-                        existing = loaded
+                        records = loaded
                 except json.JSONDecodeError:
-                    existing = []
+                    records = []
 
-        existing.append(decision.model_dump())
+        records.append(_model_to_dict(decision))
         with open(self.decisions_file, "w", encoding="utf-8") as f:
-            json.dump(existing, f, indent=2)
+            json.dump(records, f, indent=2)
 
-    def load_decisions(self) -> List[PolicyDecision]:
+    def load_decisions(self) -> list[PolicyDecision]:
         if not os.path.exists(self.decisions_file):
             return []
 
@@ -130,7 +151,7 @@ class PolicyEngine:
         if not isinstance(raw, list):
             return []
 
-        decisions: List[PolicyDecision] = []
+        decisions: list[PolicyDecision] = []
         for item in raw:
             if not isinstance(item, dict):
                 continue

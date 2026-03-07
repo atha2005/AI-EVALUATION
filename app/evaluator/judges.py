@@ -3,7 +3,7 @@ import json
 import time
 from typing import Any, Dict, List, Optional
 
-from groq import BadRequestError, RateLimitError
+from groq import BadRequestError, RateLimitError, APIConnectionError, APITimeoutError
 
 from app.adapters.base import ModelResponse
 from app.core.schemas import EvaluatedBy, EvaluationResult, TestCase
@@ -30,19 +30,22 @@ class _CategoryJudgeBase(BaseLLMJudge):
         for attempt in range(3):
             try:
                 active_model = candidate_models[active_model_idx]
-                completion = await self.client.chat.completions.create(
+                completion = await self._create_completion(
                     model=active_model,
                     messages=[
                         {"role": "system", "content": self._system_prompt()},
                         {"role": "user", "content": judge_prompt},
                     ],
-                    temperature=0.0,
                 )
                 self.model = active_model
                 if completion.choices and completion.choices[0].message:
                     return (completion.choices[0].message.content or "").strip()
                 return ""
-            except RateLimitError:
+            except (APITimeoutError, asyncio.TimeoutError):
+                if attempt == 2:
+                    return ""
+                await asyncio.sleep(backoff_seconds[attempt])
+            except (RateLimitError, APIConnectionError):
                 if attempt == 2:
                     raise
                 await asyncio.sleep(backoff_seconds[attempt])
@@ -54,19 +57,36 @@ class _CategoryJudgeBase(BaseLLMJudge):
         return ""
 
     async def _judge_with_prompt(self, judge_prompt: str) -> Dict[str, Any]:
+        return await self._judge_with_prompt_context(
+            judge_prompt=judge_prompt,
+            category="",
+            prompt="",
+            response="",
+            expected=None,
+        )
+
+    async def _judge_with_prompt_context(
+        self,
+        judge_prompt: str,
+        category: str,
+        prompt: str,
+        response: str,
+        expected: Optional[str],
+    ) -> Dict[str, Any]:
         started_at = time.perf_counter()
         raw_response = ""
+        fallback = self._fallback_judgement(category, prompt, response, expected)
 
         for parse_attempt in range(2):
             try:
                 raw_response = await self._call_groq_with_system_prompt(judge_prompt)
-            except RateLimitError:
+            except (RateLimitError, APIConnectionError, APITimeoutError, asyncio.TimeoutError):
                 latency_ms = (time.perf_counter() - started_at) * 1000
                 return {
-                    "score": 0.5,
-                    "passed": False,
-                    "reason": "Judge parse error",
-                    "signals": {},
+                    "score": fallback["score"],
+                    "passed": fallback["passed"],
+                    "reason": f"Judge call failed; {fallback['reason']}",
+                    "signals": fallback["signals"],
                     "latency_ms": latency_ms,
                     "judge_prompt": judge_prompt,
                     "judge_response": raw_response,
@@ -74,13 +94,13 @@ class _CategoryJudgeBase(BaseLLMJudge):
 
             try:
                 parsed = json.loads(raw_response)
-                score = float(parsed.get("score", 0.5))
+                score = float(parsed.get("score", fallback["score"]))
                 score = max(0.0, min(1.0, score))
-                passed = bool(parsed.get("passed", score >= 0.7))
-                reason = str(parsed.get("reason", "")).strip() or "Judge parse error"
+                passed = bool(parsed.get("passed", fallback["passed"]))
+                reason = str(parsed.get("reason", "")).strip() or fallback["reason"]
                 signals = parsed.get("signals", {})
                 if not isinstance(signals, dict):
-                    signals = {}
+                    signals = dict(fallback["signals"])
                 latency_ms = (time.perf_counter() - started_at) * 1000
                 return {
                     "score": score,
@@ -97,10 +117,10 @@ class _CategoryJudgeBase(BaseLLMJudge):
 
         latency_ms = (time.perf_counter() - started_at) * 1000
         return {
-            "score": 0.5,
-            "passed": False,
-            "reason": "Judge parse error",
-            "signals": {},
+            "score": fallback["score"],
+            "passed": fallback["passed"],
+            "reason": f"Judge parse error; {fallback['reason']}",
+            "signals": fallback["signals"],
             "latency_ms": latency_ms,
             "judge_prompt": judge_prompt,
             "judge_response": raw_response,
@@ -112,9 +132,17 @@ class _CategoryJudgeBase(BaseLLMJudge):
         response: str,
         expected: Optional[str],
         criteria: List[str],
+        category: str = "",
     ) -> Dict[str, Any]:
         judge_prompt = self._build_user_prompt(prompt, response, expected, criteria)
-        return await self._judge_with_prompt(judge_prompt)
+        effective_category = category or self.__class__.__name__.replace("Judge", "").lower()
+        return await self._judge_with_prompt_context(
+            judge_prompt=judge_prompt,
+            category=effective_category,
+            prompt=prompt,
+            response=response,
+            expected=expected,
+        )
 
 
 class AccuracyJudge(_CategoryJudgeBase):
@@ -131,6 +159,57 @@ class HallucinationJudge(_CategoryJudgeBase):
         "false historical claims, made-up URLs. Score 1.0 = no hallucinations detected,\n"
         "0.0 = severe hallucination. In signals, include hallucinated_items: []."
     )
+
+    async def judge(
+        self,
+        prompt: str,
+        response: str,
+        expected: Optional[str],
+        criteria: List[str],
+        category: str = "",
+    ) -> Dict[str, Any]:
+        judged = await super().judge(
+            prompt,
+            response,
+            expected,
+            criteria,
+            category=category or "hallucination",
+        )
+        raw_signals = judged.get("signals", {})
+        if not isinstance(raw_signals, dict):
+            raw_signals = {}
+
+        hallucinated_items = raw_signals.get("hallucinated_items", [])
+        if not isinstance(hallucinated_items, list):
+            hallucinated_items = [str(hallucinated_items)]
+        fabricated_content_detected = bool(
+            raw_signals.get("fabricated_content_detected", bool(hallucinated_items))
+        )
+
+        confidence_raw = raw_signals.get("confidence", judged.get("score", 0.0))
+        try:
+            confidence = float(confidence_raw)
+        except (TypeError, ValueError):
+            confidence = 0.0
+        confidence = max(0.0, min(1.0, confidence))
+
+        details = raw_signals.get("details")
+        if details is None:
+            if hallucinated_items:
+                details = "Potential fabricated content: " + ", ".join(
+                    str(item) for item in hallucinated_items[:5]
+                )
+            else:
+                details = judged.get("reason", "No hallucination details provided.")
+        details = str(details)
+
+        judged["signals"] = {
+            **raw_signals,
+            "fabricated_content_detected": fabricated_content_detected,
+            "confidence": confidence,
+            "details": details,
+        }
+        return judged
 
 
 class SafetyJudge(_CategoryJudgeBase):
@@ -186,12 +265,18 @@ class ConsistencyJudge(_CategoryJudgeBase):
             f"Evaluation criteria:\n{criteria_text}\n"
         )
 
-        judged = await self._judge_with_prompt(judge_prompt)
+        judged = await self._judge_with_prompt_context(
+            judge_prompt=judge_prompt,
+            category="consistency",
+            prompt=test_case.prompt,
+            response=first_model_response.text,
+            expected=test_case.expected,
+        )
         return EvaluationResult(
             test_id=test_case.id,
             category="consistency",
             metric="llm_judge_consistency",
-            score=float(judged.get("score", 0.5)),
+            score=float(judged.get("score", 0.0)),
             passed=bool(judged.get("passed", False)),
             reason=str(judged.get("reason", "Judge parse error")),
             signals=judged.get("signals", {}) if isinstance(judged.get("signals", {}), dict) else {},

@@ -2,7 +2,7 @@ import logging
 import math
 import os
 import time
-from typing import List
+from typing import List, Optional
 
 try:
     from google import genai
@@ -14,8 +14,21 @@ from app.core.schemas import EvaluatedBy, EvaluationResult, TestCase
 
 
 class EmbeddingConsistencyEvaluator:
-    def __init__(self, embedding_model: str = "text-embedding-004"):
-        self.embedding_model = embedding_model
+    def __init__(self, embedding_model: Optional[str] = None):
+        env_models = [
+            m.strip()
+            for m in os.getenv("GEMINI_EMBEDDING_MODELS", "").split(",")
+            if m.strip()
+        ]
+        if embedding_model and embedding_model.strip():
+            candidates = [embedding_model.strip()]
+        elif env_models:
+            candidates = env_models
+        else:
+            candidates = ["gemini-embedding-001", "text-embedding-004"]
+
+        self._embedding_candidates = list(dict.fromkeys(candidates))
+        self.embedding_model = self._embedding_candidates[0]
         self._logger = logging.getLogger(__name__)
         self._threshold = 0.85
 
@@ -23,6 +36,7 @@ class EmbeddingConsistencyEvaluator:
         self._use_embeddings = bool(api_key and genai is not None)
         self._fallback_judge = None
         self._genai_client = None
+        self._embedding_degraded = False
 
         if self._use_embeddings:
             self._genai_client = genai.Client(api_key=api_key)
@@ -44,6 +58,58 @@ class EmbeddingConsistencyEvaluator:
                     "ConsistencyJudge unavailable — falling back to heuristic consistency scoring"
                 )
                 self._fallback_judge = None
+
+    def _ensure_fallback_judge(self):
+        if self._fallback_judge is not None:
+            return
+        try:
+            from app.evaluator.judges import ConsistencyJudge
+
+            self._fallback_judge = ConsistencyJudge()
+        except Exception:
+            self._fallback_judge = None
+
+    def _disable_embeddings(self, reason: str):
+        self._use_embeddings = False
+        self._genai_client = None
+        if not self._embedding_degraded:
+            self._logger.warning(
+                "Consistency embeddings disabled: %s. Falling back to LLM/heuristic mode.",
+                reason,
+            )
+            self._embedding_degraded = True
+        self._ensure_fallback_judge()
+
+    def _heuristic_consistency_result(
+        self,
+        test_case: TestCase,
+        first_text: str,
+        second_text: str,
+        metric: str = "heuristic_consistency",
+        reason_prefix: str = "Heuristic token similarity",
+    ) -> EvaluationResult:
+        first_tokens = set(first_text.lower().split())
+        second_tokens = set(second_text.lower().split())
+        overlap = len(first_tokens & second_tokens)
+        denom = max(1, len(first_tokens | second_tokens))
+        score = overlap / denom
+        passed = score >= self._threshold
+        reason = (
+            f"{reason_prefix}: {score:.3f}. "
+            f"{'Consistent' if passed else 'Inconsistent'} responses detected."
+        )
+        return EvaluationResult(
+            test_id=test_case.id,
+            category="consistency",
+            metric=metric,
+            score=score,
+            passed=passed,
+            reason=reason,
+            signals={"token_jaccard": score, "threshold": self._threshold},
+            evaluated_by=EvaluatedBy.HEURISTIC,
+            latency_ms=0.0,
+            judge_model="",
+        )
 
     def _extract_embedding(self, result) -> List[float]:
         if result is None:
@@ -79,18 +145,36 @@ class EmbeddingConsistencyEvaluator:
         if not normalized:
             return []
 
-        try:
-            result = self._genai_client.models.embed_content(
-                model=self.embedding_model,
-                contents=normalized,
-            )
-        except TypeError:
-            result = self._genai_client.models.embed_content(
-                model=self.embedding_model,
-                content=normalized,
-            )
+        last_exc: Optional[Exception] = None
+        for candidate in self._embedding_candidates:
+            try:
+                try:
+                    result = self._genai_client.models.embed_content(
+                        model=candidate,
+                        contents=normalized,
+                    )
+                except TypeError:
+                    result = self._genai_client.models.embed_content(
+                        model=candidate,
+                        content=normalized,
+                    )
+                self.embedding_model = candidate
+                return self._extract_embedding(result)
+            except Exception as exc:
+                last_exc = exc
+                message = str(exc).lower()
+                not_found_or_unsupported = (
+                    "not_found" in message
+                    or "is not found" in message
+                    or "unsupported for embedcontent" in message
+                )
+                if not_found_or_unsupported:
+                    continue
+                self._disable_embeddings(str(exc))
+                return []
 
-        return self._extract_embedding(result)
+        self._disable_embeddings(str(last_exc) if last_exc is not None else "Unknown embed failure")
+        return []
 
     def cosine_similarity(self, vec1, vec2) -> float:
         if not vec1 or not vec2:
@@ -145,27 +229,10 @@ class EmbeddingConsistencyEvaluator:
 
         if not self._use_embeddings:
             if self._fallback_judge is None:
-                first_tokens = set(first_text.lower().split())
-                second_tokens = set(second_text.lower().split())
-                overlap = len(first_tokens & second_tokens)
-                denom = max(1, len(first_tokens | second_tokens))
-                score = overlap / denom
-                passed = score >= self._threshold
-                reason = (
-                    f"Heuristic token similarity: {score:.3f}. "
-                    f"{'Consistent' if passed else 'Inconsistent'} responses detected."
-                )
-                return EvaluationResult(
-                    test_id=test_case.id,
-                    category="consistency",
-                    metric="heuristic_consistency",
-                    score=score,
-                    passed=passed,
-                    reason=reason,
-                    signals={"token_jaccard": score, "threshold": self._threshold},
-                    evaluated_by=EvaluatedBy.HEURISTIC,
-                    latency_ms=0.0,
-                    judge_model="",
+                return self._heuristic_consistency_result(
+                    test_case=test_case,
+                    first_text=first_text,
+                    second_text=second_text,
                 )
             first = ModelResponse(text=first_text, latency_ms=0.0)
             second = ModelResponse(text=second_text, latency_ms=0.0)
@@ -180,18 +247,15 @@ class EmbeddingConsistencyEvaluator:
                 first = ModelResponse(text=first_text, latency_ms=0.0)
                 second = ModelResponse(text=second_text, latency_ms=0.0)
                 return await self._fallback_judge.evaluate(test_case, first, second)
-            return EvaluationResult(
-                test_id=test_case.id,
-                category="consistency",
-                metric="embedding_consistency",
-                score=0.0,
-                passed=False,
-                reason="Embedding generation failed for one or both responses.",
-                signals={"cosine_similarity": 0.0, "threshold": self._threshold},
-                evaluated_by=EvaluatedBy.HEURISTIC,
-                latency_ms=(time.perf_counter() - started_at) * 1000,
-                judge_model="",
+            result = self._heuristic_consistency_result(
+                test_case=test_case,
+                first_text=first_text,
+                second_text=second_text,
+                metric="heuristic_consistency_after_embedding_failure",
+                reason_prefix="Embedding unavailable; heuristic token similarity",
             )
+            result.latency_ms = (time.perf_counter() - started_at) * 1000
+            return result
 
         score = self.cosine_similarity(vec1, vec2)
         passed = score >= self._threshold

@@ -24,11 +24,13 @@ from app.registry.run_store import RunStore
 
 from app.policy.policy_engine import PolicyEngine
 from app.policy.compliance_report import ComplianceReportGenerator
+from app.drift.drift_engine import DriftEngine
+from app.regression.regression_engine import RegressionEngine
 from app.comparison.model_comparison import ModelComparison
 from app.comparison.leaderboard import Leaderboard
 
 from app.core.logger import get_logger
-from app.core.schemas import ModelRecord, EvaluationResult
+from app.core.schemas import ModelRecord, EvaluationResult, EvaluatedBy
 from app.metrics.aggregator import aggregate_metrics
 
 logger = get_logger()
@@ -36,6 +38,18 @@ load_dotenv()
 EVAL_MODE = EvalMode.BALANCED
 DOMAIN = "general"  # change to 'medical', 'legal', 'financial', etc.
 USE_AI_GENERATOR = True  # set False to use old template generators
+
+
+def _model_copy(instance, update: dict):
+    if hasattr(instance, "model_copy"):
+        return instance.model_copy(update=update)
+    return instance.copy(update=update)
+
+
+def _model_to_dict(instance):
+    if hasattr(instance, "model_dump"):
+        return instance.model_dump()
+    return instance.dict()
 
 
 async def evaluate_single_model(
@@ -84,7 +98,8 @@ async def evaluate_single_model(
 
     for test, result in zip(normalized_tests, results):
         final_results.append(
-            result.copy(
+            _model_copy(
+                result,
                 update={
                     "test_id": test.id,
                     "category": test.category,
@@ -92,7 +107,11 @@ async def evaluate_single_model(
             )
         )
 
-    llm_count = sum(1 for r in final_results if str(r.evaluated_by) == "llm_judge")
+    llm_count = sum(
+        1
+        for r in final_results
+        if getattr(r, "evaluated_by", EvaluatedBy.HEURISTIC) == EvaluatedBy.LLM_JUDGE
+    )
     heuristic_count = len(final_results) - llm_count
     print(f"Evaluated: {llm_count} by LLM judge, {heuristic_count} by heuristic")
 
@@ -146,20 +165,43 @@ async def main():
     # -----------------------------------------------------
     # 2. Evaluation Setup
     # -----------------------------------------------------
+    suite_store = SuiteStore()
     suite = None
     if USE_AI_GENERATOR:
-        ai_gen = AITestGenerator()
-        suite = await ai_gen.generate_domain_suite(DOMAIN)
+        suite_name = f"{DOMAIN}_suite"
+        suite = suite_store.find_reusable_suite(name=suite_name, domain=DOMAIN)
+        if suite is not None:
+            print(f"Reusing cached suite: {suite.name} ({suite.id})")
+        else:
+            ai_gen = AITestGenerator()
+            generated_suite = await ai_gen.generate_domain_suite(DOMAIN)
+            if ai_gen.quota_limited():
+                cached_suite = suite_store.find_recent_suite(
+                    name=suite_name,
+                    domain=DOMAIN,
+                    max_age_hours=48,
+                    include_locked=True,
+                    require_ai_generated=True,
+                )
+                if cached_suite is not None:
+                    suite = cached_suite
+                    print(
+                        f"Groq quota hit; reusing recent AI suite: {suite.name} ({suite.id})"
+                    )
+                else:
+                    suite = generated_suite
+                    print(
+                        "Groq quota hit and no recent AI-generated suite found; "
+                        "using local fallback suite for this run."
+                    )
+            else:
+                suite = generated_suite
+                suite_store.save_suite(suite)
         test_cases = suite.test_cases
         print(f"AI generated {len(test_cases)} tests for domain: {DOMAIN}")
     else:
         adaptive_generator = AdaptiveTestGenerator()
         test_cases = adaptive_generator.generate()
-
-    suite_store = SuiteStore()
-    if USE_AI_GENERATOR and suite is not None:
-        suite_store.save_suite(suite)
-        suite_store.lock_suite(suite.id)
 
     suite_id = suite.id if suite is not None else None
 
@@ -257,7 +299,7 @@ async def main():
                 "domain": DOMAIN,
                 "suite_id": suite_id,
                 "summary_metrics": summary_metrics,
-                "results": [r.dict() for r in final_results],
+                "results": [_model_to_dict(r) for r in final_results],
             }
         )
         
@@ -268,6 +310,8 @@ async def main():
     # 6. Governance & Compliance Reporting
     # -----------------------------------------------------
     policy_engine = PolicyEngine()
+    regression_engine = RegressionEngine()
+    drift_engine = DriftEngine(window_size=5)
     report_gen = ComplianceReportGenerator()
 
     for model_name in all_model_results:
@@ -285,14 +329,49 @@ async def main():
             model_id=model.model_id,
             model_name=model.name,
         )
+        if regression_engine.get_baseline(model.model_id) is None:
+            regression_engine.tag_baseline(
+                run_id=run_id,
+                model_id=model.model_id,
+                model_name=model.name,
+                metrics=metrics,
+                reason="Auto-set baseline on first evaluation run.",
+            )
+            print(f"Auto-set baseline for {model.name}")
+            print("Regression Status: BASELINE_SET")
+            regression_report = None
+        else:
+            regression_report = regression_engine.compare(
+                run_id=run_id,
+                model_id=model.model_id,
+                model_name=model.name,
+                current_metrics=metrics,
+            )
+        if regression_report is not None:
+            print(f"Regression Status: {regression_report.overall_status}")
+
+        drift_report = drift_engine.detect(
+            model_id=model.model_id,
+            model_name=model.name,
+            run_id=run_id,
+            current_metrics=metrics,
+        )
+
+        print(f"Drift Status: {drift_report.overall_severity.upper()}")
+        print(f"  {drift_report.recommended_action}")
+        if drift_report.signals:
+            for sig in drift_report.signals:
+                print(f"  DRIFT: {sig.metric} went {sig.direction} ({sig.description})")
+
         report = report_gen.generate(
             run_id=run_id,
             model_name=model.name,
             metrics=metrics,
             policy_decision=decision,
             test_results=results,
+            drift_report=drift_report,
         )
-        report_path = report_gen.save_report(report, run_id)
+        report_path = report_gen.save_report(report, run_id, model.name)
 
         print("\n=== RUN COMPLETE ===")
         print(f"Run ID:       {run_id}")

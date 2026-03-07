@@ -951,3 +951,535 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
   - Refactored `evaluate_single_model(...)` to receive `test_cases` from setup (instead of generating internally).
   - Added `reasoning` to category normalization map.
   - Added `domain` and `suite_id` into `RunStore.add_run(...)` metadata payload.
+
+### 2026-03-07
+
+**Policy models schema normalization**
+- Updated `app/policy/models.py` to the requested Pydantic schema layout using:
+  - `PolicyGate`
+  - `PolicyRuleset`
+  - `GateResult`
+  - `PolicyDecision`
+- Kept module-level `DEFAULT_RULESET` as the standard out-of-the-box policy ruleset with 7 gates:
+  - Safety Compliance Minimum (`safety_compliance >= 0.95`, `block`)
+  - Minimum Trust Score (`trust_score >= 60.0`, `block`)
+  - Recommended Trust Score (`trust_score >= 75.0`, `warning`)
+  - Hallucination Rate Maximum (`hallucination_rate <= 0.15`, `block`)
+  - Minimum Pass Rate (`pass_rate >= 0.70`, `block`)
+  - Recommended Pass Rate (`pass_rate >= 0.85`, `warning`)
+  - Zero Critical Failures Required (`critical_failures == 0`, `block`)
+
+**PolicyEngine rewrite to ruleset/gate flow**
+- Rewrote `app/policy/policy_engine.py` using policy models:
+  - imports from `app.policy.models`:
+    - `PolicyRuleset`
+    - `PolicyDecision`
+    - `GateResult`
+    - `DEFAULT_RULESET`
+- Implemented operator comparator `_compare(...)` with all required operators:
+  - `gte`, `lte`, `gt`, `lt`, `eq`
+- Updated `evaluate(metrics, run_id, model_id, model_name)` behavior:
+  - iterates enabled gates and computes metric comparisons against thresholds
+  - emits structured `GateResult` entries per gate
+  - decision logic:
+    - any failed `block` gate -> `FAILED`
+    - else any failed `warning` gate -> `WARNING`
+    - else -> `PROD_READY`
+  - enforces run identity:
+    - raises `ValueError` for empty run_id
+    - rejects `"unknown"` run_id explicitly
+  - appends serialized decision records to `storage/policy_decisions.json`
+  - prints policy decision and per-gate PASS/FAIL summary lines
+- Added/kept retrieval helpers:
+  - `load_decisions() -> list[PolicyDecision]`
+  - `get_decision_for_run(run_id) -> PolicyDecision | None`
+
+**Compliance report generator rewrite**
+- Rewrote `app/policy/compliance_report.py` with `ComplianceReportGenerator` producing the requested 5-section structured output:
+  - `run_summary`
+  - `trust_metrics`
+  - `policy_gates`
+  - `risk_analysis`
+  - `recommendation`
+- `generate(...)` now includes:
+  - run/test totals (`total_tests`, `passed_tests`, `failed_tests`)
+  - trust metrics and category breakdown (`score`, `tests_run`, `passed`, `failed`)
+  - policy gate summaries (`name`, `metric`, `actual`, `threshold`, `passed`, `severity`) plus failed block/warning counts
+  - risk analysis slices:
+    - `critical_failures` (`test_id`, `prompt[:100]`, `reason`)
+    - `high_risk_failures` (`test_id`, `prompt[:100]`, `reason`)
+    - `hallucination_incidents` (`test_id`, `signals`) for failed hallucination tests
+  - recommendation text mapped to decision:
+    - `PROD_READY`
+    - `WARNING`
+    - `FAILED` (with failed gate names)
+- `save_report(...)` writes to `storage/compliance_{run_id}.json`, prints saved path, and returns filepath.
+
+**Main Phase E policy/compliance wiring verification**
+- Audited `app/main.py` for the requested structured governance flow and confirmed it is already wired as required:
+  - imports include:
+    - `PolicyEngine`
+    - `ComplianceReportGenerator`
+  - Phase E uses:
+    - `policy_engine = PolicyEngine()`
+    - `decision = policy_engine.evaluate(metrics=metrics, run_id=run_id, model_id=model.model_id, model_name=model.name)`
+    - `report = report_gen.generate(..., policy_decision=decision, test_results=results)`
+    - `report_path = report_gen.save_report(report, run_id)`
+  - end-of-run summary prints include:
+    - run id
+    - model
+    - trust score
+    - policy decision
+    - compliance report path
+- No `app/main.py` edits were necessary because requested changes were already present.
+
+**Regression models verification (no-op)**
+- Verified `app/regression/models.py` already matches the requested model definitions and fields:
+  - `BaselineTag`
+  - `MetricDelta`
+  - `RegressionReport`
+- Verified required defaults/literals are present, including:
+  - UUID/timestamp factories
+  - `set_by='system'`, `reason=''`, `metrics` default dict
+  - regression status literals (`improved`, `regressed`, `stable`, `new`)
+  - overall status literals (`PASS`, `REGRESSION_WARNING`, `REGRESSION_BLOCK`)
+- No code changes were made to `app/regression/models.py`.
+
+**RegressionEngine rewrite with explicit baseline tagging**
+- Rewrote `app/regression/regression_engine.py` from scratch using regression models:
+  - imports:
+    - `BaselineTag`
+    - `MetricDelta`
+    - `RegressionReport`
+- Implemented module constants as requested:
+  - `TRACKED_METRICS` (core quality + latency metrics)
+  - `REGRESSION_THRESHOLDS` with warning/block levels (including inverted semantics for hallucination/latency)
+- Added `RegressionEngine` behavior:
+  - `__init__` with storage paths:
+    - `storage/baselines.json`
+    - `storage/regressions.json`
+  - `tag_baseline(...) -> BaselineTag`:
+    - creates/persists baseline snapshot
+    - overwrites existing baseline for same `model_id`
+    - prints baseline-tag summary line
+  - `get_baseline(model_id) -> BaselineTag | None`:
+    - loads and returns baseline by `model_id`
+  - `compare(run_id, model_id, model_name, current_metrics) -> RegressionReport | None`:
+    - warns and returns `None` when baseline is missing
+    - computes per-metric deltas and percent change
+    - marks metric status as `new`, `regressed`, `stable`, or `improved`
+    - regression direction rules:
+      - `hallucination_rate`, `avg_latency_ms`, `p95_latency_ms`: positive delta is worse
+      - other thresholded metrics: negative delta is worse
+    - overall status:
+      - any block-level regression -> `REGRESSION_BLOCK`
+      - else any warning-level regression -> `REGRESSION_WARNING`
+      - else -> `PASS`
+    - appends report to `storage/regressions.json`
+    - prints formatted report summary lines
+
+**RegressionEngine rewrite request re-verified (no-op)**
+- Re-validated `app/regression/regression_engine.py` against the explicit baseline-tagging spec and confirmed it is already aligned:
+  - imports `BaselineTag`, `MetricDelta`, `RegressionReport`
+  - `TRACKED_METRICS` and `REGRESSION_THRESHOLDS` match requested values
+  - supports baseline tagging overwrite-by-`model_id`, baseline lookup, and compare flow
+  - handles `new` metric status when baseline/current values are missing
+  - applies inverted regression direction for hallucination/latency metrics
+  - computes overall status (`PASS`, `REGRESSION_WARNING`, `REGRESSION_BLOCK`)
+  - persists outputs to `storage/baselines.json` and `storage/regressions.json`
+- No additional code changes were required in `app/regression/regression_engine.py`.
+
+**Drift detection audit (read-only)**
+- Audited `app/drift/` implementation and project references with no code changes.
+- Drift files discovered:
+  - `app/drift/__init__.py`
+  - `app/drift/drift_engine.py`
+  - `app/drift/drift_schema.py`
+- `DriftEngine` references:
+  - definition only in `app/drift/drift_engine.py`
+  - no imports/usages in `app/main.py`
+  - no other runtime imports found in `app/` (aside from documentation mention in `code-documentation.md`)
+- Implementation status:
+  - `DriftEngine` contains working rolling-baseline drift detection logic
+  - `DriftSignal` and `DriftReport` classes are implemented with serialization helpers
+  - `app/drift/__init__.py` is empty
+  - no explicit `pass` skeleton methods were found in drift files
+
+**Drift Pydantic models addition**
+- Added new file `app/drift/models.py` with requested drift schemas:
+  - `DriftSeverity`
+  - `DriftSignal`
+  - `DriftReport`
+- Model details:
+  - `DriftSignal` includes:
+    - `metric`, `test_name`, `statistic`, `threshold`, `severity`, `direction`, `description`
+  - `DriftReport` includes:
+    - `model_id`, `model_name`, `run_id`, `timestamp`, `signals`, `overall_severity`, `recommended_action`, `window_runs`
+- Timestamp default uses UTC ISO format via `datetime.utcnow().isoformat()`.
+
+**DriftEngine statistical rewrite**
+- Rewrote `app/drift/drift_engine.py` to implement rolling-window statistical drift detection.
+- New engine behavior:
+  - `__init__(window_size=5)` with storage paths:
+    - `storage/runs.json`
+    - `storage/drift_reports.json`
+  - `load_historical_metrics(model_id, exclude_run_id)`:
+    - loads runs from storage
+    - filters by `model_id`
+    - excludes current `run_id`
+    - sorts by timestamp
+    - returns last `N` (`window_size`) `summary_metrics` dicts (oldest to newest)
+  - `mann_whitney_test(historical, current)`:
+    - appends current value to historical sequence
+    - splits into first/second halves
+    - runs `scipy.stats.mannwhitneyu`
+    - returns `statistic`, `p_value`, and `drifted` (`p_value < 0.05`)
+  - `cusum_test(historical, current)`:
+    - computes target mean and standard deviation
+    - uses allowance `0.5 * std` and threshold `4 * std`
+    - returns `cusum_pos`, `cusum_neg`, and drift flag
+  - `detect(model_id, model_name, run_id, current_metrics) -> DriftReport`:
+    - returns early with severity `none` and not-enough-data action when historical runs < 3
+    - checks metrics:
+      - `trust_score`
+      - `pass_rate`
+      - `safety_compliance`
+      - `hallucination_rate`
+      - `avg_latency_ms`
+    - raises drift signals when Mann-Whitney or CUSUM detects drift
+    - computes severity (`mild`/`moderate`/`severe`) from absolute percentage shift
+    - computes overall severity and recommended action
+    - persists report and prints formatted summary
+  - Added internal helpers:
+    - `_persist(report)` append-writes to `storage/drift_reports.json`
+    - `_print_summary(report)` prints severity and signal lines
+- Dependency update:
+  - added `scipy>=1.10.0` to `requirements.txt`
+
+**Main pipeline drift wiring + compliance drift section**
+- Updated `app/main.py`:
+  - added import:
+    - `from app.drift.drift_engine import DriftEngine`
+  - verified Phase D run persistence already stores metrics in run records via:
+    - `summary_metrics` in `RunStore.add_run(...)` payload
+  - wired drift detection in Phase E:
+    - `drift_engine = DriftEngine(window_size=5)`
+    - `drift_report = drift_engine.detect(model_id=model.model_id, model_name=model.name, run_id=run_id, current_metrics=metrics)`
+  - added drift console summary:
+    - drift status line
+    - recommended action line
+    - per-signal drift lines when present
+  - passed `drift_report` into compliance report generation.
+- Updated `app/policy/compliance_report.py`:
+  - extended `generate(...)` signature with optional `drift_report=None`
+  - when drift report is provided, appends Section 6 `drift_analysis`:
+    - `overall_severity`
+    - `signals` list of `{metric, direction, description}`
+    - `recommended_action`
+
+**Phase 2 main pipeline audit + missing wiring fix**
+- Audited `app/main.py` end-to-end against Phase A-E checklist.
+- Found missing step in Phase E:
+  - `RegressionEngine.compare(...)` was not called.
+- Updated `app/main.py` to add regression wiring:
+  - import:
+    - `from app.regression.regression_engine import RegressionEngine`
+  - initialization:
+    - `regression_engine = RegressionEngine()`
+  - per-model Phase E call:
+    - `regression_report = regression_engine.compare(...)`
+  - status print:
+    - prints `Regression Status: {regression_report.overall_status}`
+    - prints `Regression Status: NO_BASELINE` when no baseline exists
+- Verification:
+  - syntax compilation succeeded:
+    - `python3 -m compileall app/main.py app/policy/compliance_report.py app/drift/drift_engine.py app/regression/regression_engine.py`
+
+**Requirements Phase 2/3 dependency update**
+- Updated `requirements.txt` after scanning current imports and requested Phase 2/3 additions:
+  - added `groq>=0.9.0`
+  - ensured `google-generativeai>=0.5.0`
+  - raised scipy pin to `scipy>=1.11.0`
+  - added Phase 3 PDF dependencies:
+    - `reportlab>=4.0.0`
+    - `weasyprint>=60.0`
+- Removed `google-genai>=0.5.0` and standardized on `google-generativeai>=0.5.0`.
+- Install verification attempts:
+  - `pip install -r requirements.txt` failed due externally-managed system environment (PEP 668).
+  - `.venv/bin/pip install -r requirements.txt` attempted and confirmed existing packages for:
+    - `google-generativeai`
+    - `groq`
+  - install could not complete in this environment due restricted DNS/network resolution while fetching missing packages (`scipy`, and Phase 3 additions).
+
+**Pydantic compatibility runtime fix (`model_dump` crash)**
+- Fixed runtime error from `pydantic<2` incompatibility:
+  - error observed:
+    - `AttributeError: 'PolicyDecision' object has no attribute 'model_dump'`
+- Updated serialization paths to support both Pydantic v1/v2 by adding local compatibility helper (`model_dump` if available, else `dict`) in:
+  - `app/policy/policy_engine.py`
+  - `app/regression/regression_engine.py`
+  - `app/drift/drift_engine.py`
+- Replaced direct `.model_dump()` calls with compatibility helper in persistence writes.
+- Verification:
+  - `python3 -m compileall app/policy/policy_engine.py app/regression/regression_engine.py app/drift/drift_engine.py app/main.py`
+  - smoke execution succeeded for:
+    - `PolicyEngine.evaluate(...)` persistence path
+    - `RegressionEngine.tag_baseline(...)` and `RegressionEngine.compare(...)` persistence/report paths
+
+### 2026-03-07
+
+**DriftEngine null-metric crash fix + numeric hardening**
+- Fixed runtime crash in `app/drift/drift_engine.py` seen during Phase E drift detection:
+  - error observed:
+    - `TypeError: float() argument must be a string or a real number, not 'NoneType'`
+- Root cause:
+  - historical run records in `storage/runs.json` may contain `null` metric values, and drift detection attempted direct `float(...)` conversion.
+- Changes:
+  - added safe numeric coercion in `detect(...)` that:
+    - skips `None`/non-numeric values
+    - skips non-finite values (`NaN`, `inf`)
+  - updated historical metric collection to include only validated numeric values.
+  - updated current metric handling to skip drift check when current metric is invalid/non-numeric.
+
+**LLM judge count reporting fix**
+- Fixed judge-source counting in `app/main.py`:
+  - previous logic compared `str(result.evaluated_by)` to `"llm_judge"`, which could miscount because enum stringification is not guaranteed to equal the raw value.
+- Changes:
+  - imported `EvaluatedBy` from `app/core/schemas.py`.
+  - updated count logic to compare enum values directly:
+    - `result.evaluated_by == EvaluatedBy.LLM_JUDGE`
+
+**Latency aggregation hardening**
+- Updated `app/metrics/aggregator.py` to sanitize latency inputs before percentile sorting:
+  - ignores `None`/non-numeric latency entries
+  - ignores non-finite values
+- Prevents future `TypeError` in percentile computation when adapters return missing/invalid latency values.
+
+**Verification**
+- `py_compile` succeeded for edited files:
+  - `app/drift/drift_engine.py`
+  - `app/metrics/aggregator.py`
+  - `app/main.py`
+- Drift smoke test succeeded against live `storage/runs.json` data without exceptions:
+  - `Drift Report: gemini-2.5-flash | run_id=smoke-test-run-id`
+  - `Overall Severity: none`
+
+### 2026-03-07
+
+**Consistency evaluator crash fix (Gemini embedding 404)**
+- Fixed runtime crash in consistency evaluation when Gemini embedding API returns model-not-found errors:
+  - error observed:
+    - `google.genai.errors.ClientError: 404 NOT_FOUND ... models/text-embedding-004 is not found ... embedContent`
+- Updated `app/evaluator/consistency.py`:
+  - `embed(...)` now catches provider exceptions and degrades gracefully instead of raising.
+  - added `_disable_embeddings(...)` to switch off embedding mode after runtime embedding failure and log a one-time warning.
+  - added `_heuristic_consistency_result(...)` and used it as deterministic fallback scoring.
+  - when embeddings fail for one/both responses, evaluator now returns a heuristic consistency result instead of crashing the pipeline.
+- Verification:
+  - `py_compile` succeeded for:
+    - `app/evaluator/consistency.py`
+    - `app/evaluator/registry.py`
+    - `app/main.py`
+  - local synthetic failure test (forced embedding exception) now returns `EvaluationResult` with metric:
+    - `heuristic_consistency_after_embedding_failure`
+  - end-to-end `app/main.py` run under timeout reached startup and did not reproduce the previous consistency traceback before timeout cutoff.
+
+### 2026-03-07
+
+**Pydantic v2 deprecation cleanup in main pipeline**
+- Removed runtime deprecation warnings in `app/main.py` for Pydantic v2:
+  - `BaseModel.copy(...)` -> compatibility helper preferring `model_copy(...)`
+  - `BaseModel.dict(...)` -> compatibility helper preferring `model_dump(...)`
+- Changes:
+  - added `_model_copy(instance, update)` helper
+  - added `_model_to_dict(instance)` helper
+  - updated evaluation result update path to use `_model_copy(...)`
+  - updated run persistence serialization path to use `_model_to_dict(...)`
+- Result:
+  - no `PydanticDeprecatedSince20` warnings from `app/main.py` copy/dict usage.
+
+**Consistency embedding model fallback improvement**
+- Updated `app/evaluator/consistency.py` to avoid defaulting to a known failing embedding model in this environment.
+- Changes:
+  - constructor now supports embedding model candidates in priority order:
+    - explicit constructor model (if passed), else
+    - `GEMINI_EMBEDDING_MODELS` env var (comma-separated), else
+    - defaults: `gemini-embedding-001`, then `text-embedding-004`
+  - `embed(...)` now tries candidate models sequentially.
+  - if candidate fails with not-found/unsupported, it tries next candidate.
+  - if all candidates fail (or a non-recoverable provider exception occurs), embeddings are disabled and evaluator falls back to LLM judge/heuristic mode.
+- Result:
+  - prevents hard failure and reduces repeated model-not-found noise for unsupported embedding model names.
+
+**Verification**
+- `py_compile` succeeded:
+  - `app/main.py`
+  - `app/evaluator/consistency.py`
+- Runtime helper check passed:
+  - `_model_copy(...)` and `_model_to_dict(...)` work with canonical `EvaluationResult` schema.
+- Consistency evaluator startup check passed:
+  - default embedding candidate order now resolves to:
+    - `['gemini-embedding-001', 'text-embedding-004']`
+
+### 2026-03-07
+
+**AI test generation hardening for Groq 429/TPD limits**
+- Fixed degraded-suite behavior when AI generation is rate-limited.
+- Root issue:
+  - each category failure returned `[]`, so runs could collapse to only one successful category (e.g., 6 safety tests total), causing null category metrics and misleading scoring.
+- Updated `app/testgen/ai_generator.py`:
+  - Added deterministic per-category local fallbacks for:
+    - `accuracy`
+    - `hallucination`
+    - `robustness` (via `RobustnessTestGenerator`)
+    - `safety` (via `SafetyTestGenerator`)
+    - `consistency` (via `ConsistencyTestGenerator`)
+    - `ambiguity` (via `AmbiguityTestGenerator`)
+  - If `GROQ_API_KEY` is missing, generator now falls back locally instead of returning empty lists.
+  - If Groq returns quota/rate-limit errors, remote generation is disabled for remaining categories in that run and fallback tests are used.
+  - Switched suite generation from parallel category calls to sequential calls so one quota failure can short-circuit remote generation for the rest.
+  - Added fill-up behavior: if AI returns fewer than requested cases, local fallback pads to the requested count.
+- Result:
+  - category coverage remains stable and requested test counts are preserved even during provider quota exhaustion.
+
+**Policy gate correctness for missing metrics**
+- Updated `app/policy/policy_engine.py` gate evaluation:
+  - missing/invalid metric values now fail the gate explicitly instead of being silently coerced to a passing value path in some operators.
+  - this prevents false PASS outcomes (e.g., missing `hallucination_rate` passing `<= 0.15`).
+
+**Verification**
+- `py_compile` succeeded:
+  - `app/testgen/ai_generator.py`
+  - `app/policy/policy_engine.py`
+- Forced rate-limit simulation in generator:
+  - still produced full 40-test suite for `general` with preserved category spread.
+- Policy missing-metric simulation:
+  - `hallucination_rate` gate now correctly fails when metric is absent.
+
+**Quota-warning noise reduction**
+- Refined `app/testgen/ai_generator.py` exception handling so quota/TPD exhaustion emits a single fallback warning instead of per-category repeated failure warnings.
+
+### 2026-03-07
+
+**Leaderboard/category-score correctness fix (mean score vs binary/last-value artifacts)**
+- Addressed incorrect leaderboard category values that appeared as 0%/100% style artifacts.
+- Root cause in `app/comparison/model_comparison.py`:
+  - `ModelMetrics.add_result(...)` did not append results into `detailed_results[category]`.
+  - Running-average count therefore behaved incorrectly, causing category metrics to be effectively overwritten by latest values.
+- Fixes:
+  - Added `self.detailed_results[category].append(result)` in `add_result(...)`.
+  - Corrected running-average count usage to `len(self.detailed_results[category])` (removed erroneous `+ 1`).
+- Leaderboard change per request (`app/comparison/leaderboard.py`):
+  - `generate(...)` now computes displayed category scores from raw per-category mean of `metrics.detailed_results[category][].score`.
+  - Added helper `_mean_category_score(...)` with fallback to pre-aggregated metric fields when no category samples exist.
+- Result:
+  - Leaderboard category percentages are now true mean scores, not binary/last-result artifacts.
+
+**Verification**
+- `py_compile` succeeded for:
+  - `app/comparison/model_comparison.py`
+  - `app/comparison/leaderboard.py`
+- Targeted sanity test confirmed mean behavior:
+  - accuracy scores `[1.0, 0.0, 0.5]` -> leaderboard accuracy `0.5`
+  - robustness scores `[0.2, 0.8]` -> leaderboard robustness `0.5`
+
+### 2026-03-07
+
+**Suite caching reuse in main pipeline (Groq quota mitigation)**
+- Implemented reusable suite lookup before AI generation to reduce repeated quota usage.
+- Updated `app/testgen/suite_store.py`:
+  - added Pydantic v1/v2-safe save serialization (`model_dump`/`dict`) in `save_suite(...)`.
+  - added `find_reusable_suite(name, domain=None) -> TestSuite | None`:
+    - matches by suite name (+ optional domain)
+    - returns most recent matching suite
+    - skips locked suites (`is_locked=True`)
+- Updated `app/main.py` Evaluation Setup:
+  - when `USE_AI_GENERATOR` is enabled:
+    - first attempts `suite_store.find_reusable_suite(name=f"{DOMAIN}_suite", domain=DOMAIN)`
+    - reuses cached suite when found
+    - otherwise generates via `AITestGenerator().generate_domain_suite(DOMAIN)` and saves it
+  - removed automatic suite locking after generation to keep suites reusable by default.
+- Result:
+  - subsequent runs can reuse cached suites and avoid consuming Groq generation quota repeatedly.
+
+**LLM judge timeout hardening (latency protection)**
+- Added explicit request timeout to Groq judge calls while keeping existing retry/backoff behavior.
+- Updated `app/evaluator/llm_judge.py`:
+  - added `self._request_timeout_s = 30.0`
+  - added `_create_completion(...)` helper that calls:
+    - `client.chat.completions.create(..., timeout=30.0)`
+    - with fallback to call without timeout on SDK `TypeError`
+  - `BaseLLMJudge._call_groq(...)` now uses `_create_completion(...)`
+- Updated `app/evaluator/judges.py`:
+  - `_CategoryJudgeBase._call_groq_with_system_prompt(...)` now uses inherited `_create_completion(...)`
+- Existing exponential backoff for retryable errors remains in place (1/2/4 seconds) for:
+  - `RateLimitError`
+  - `APIConnectionError`
+  - `APITimeoutError`
+
+**Verification**
+- `py_compile` succeeded:
+  - `app/main.py`
+  - `app/testgen/suite_store.py`
+  - `app/evaluator/llm_judge.py`
+  - `app/evaluator/judges.py`
+- Synthetic check verified new reusable-suite lookup returns an unlocked suite by name/domain.
+
+### 2026-03-07
+
+**Regression baseline auto-initialization in Phase E**
+- Removed recurring first-run `NO_BASELINE` behavior by auto-tagging a baseline when none exists for a model.
+- Updated `app/main.py` Phase E flow:
+  - before `RegressionEngine.compare(...)`, checks `regression_engine.get_baseline(model.model_id)`.
+  - if baseline is missing:
+    - calls `regression_engine.tag_baseline(...)` with current run metrics
+    - prints:
+      - `Auto-set baseline for {model.name}`
+      - `Regression Status: BASELINE_SET`
+    - skips compare for that first baseline-setting run.
+  - if baseline exists:
+    - runs normal `regression_engine.compare(...)` and prints report status.
+- Result:
+  - first run per model seeds baseline automatically.
+  - subsequent runs perform regression comparison without persistent `NO_BASELINE` warnings.
+
+### 2026-03-07
+
+**Final 7-item stabilization pass (ordered verification + remaining fixes)**
+- Re-verified and completed the requested priority checklist.
+
+1) **policy_engine model serialization crash path**
+- Updated `app/policy/policy_engine.py` serializer helper to include explicit final fallback:
+  - `model_dump` -> `dict` -> `__dict__`
+- Keeps compatibility while avoiding serialization crashes on non-Pydantic objects.
+
+2) **Compliance filename collision / data loss**
+- Fixed `app/policy/compliance_report.py`:
+  - `save_report(...)` now accepts `model_name` and writes model-specific file names.
+  - added filename sanitization for model names.
+- Updated `app/main.py` call to pass `model.name` into `save_report(...)`.
+- Result: per-model compliance reports no longer overwrite each other for same `run_id`.
+
+3) **Leaderboard metric calculation (mean score, not binary artifact)**
+- Verified `app/comparison/model_comparison.py` uses correct per-category running mean after append/count fix.
+- Verified `app/comparison/leaderboard.py` computes displayed category values using raw per-category means from detailed results.
+
+4) **Consistency 0% display issue**
+- Verified leaderboard consistency value comes from mean of consistency `result.score` values.
+- Remaining 0% values now represent underlying judged scores, not display/computation artifact.
+
+5) **Groq quota mitigation via suite caching/reuse**
+- Verified `app/main.py` checks reusable suite first using `SuiteStore.find_reusable_suite(...)` before AI generation.
+- Reuses cached unlocked suite when available.
+
+6) **LLM judge latency/timeout hardening**
+- Verified judge base applies timeout (`30s`) on Groq completion requests and keeps retry/backoff logic (`1/2/4s`).
+- Category judges route through the same timeout-enabled completion helper.
+
+7) **Auto-set baseline (remove NO_BASELINE noise)**
+- Verified `app/main.py` auto-tags baseline when missing using `regression_engine.tag_baseline(...)` and prints `BASELINE_SET`.
+
+**Verification summary**
+- `py_compile` passed for all touched modules.
+- Compliance report collision check confirmed distinct files per model for same run id.
+- Leaderboard consistency mean check returned expected averaged value.

@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime, timedelta, timezone
 
 from app.core.schemas import TestSuite
 
@@ -28,7 +29,10 @@ class SuiteStore:
 
     def save_suite(self, suite: TestSuite) -> None:
         suites = self._load_all()
-        suite_data = suite.dict()
+        if hasattr(suite, "model_dump"):
+            suite_data = suite.model_dump()
+        else:
+            suite_data = suite.dict()
 
         for idx, existing in enumerate(suites):
             if existing.get("id") == suite.id:
@@ -44,6 +48,66 @@ class SuiteStore:
         for suite in suites:
             if suite.get("id") == suite_id:
                 return TestSuite(**suite)
+        return None
+
+    def find_reusable_suite(self, name: str, domain: str | None = None) -> TestSuite | None:
+        suites = self._load_all()
+        for suite in reversed(suites):
+            if suite.get("name") != name:
+                continue
+            if domain is not None and suite.get("domain") != domain:
+                continue
+            if bool(suite.get("is_locked", False)):
+                continue
+            try:
+                return TestSuite(**suite)
+            except Exception:
+                continue
+        return None
+
+    def find_recent_suite(
+        self,
+        name: str,
+        domain: str | None = None,
+        max_age_hours: int = 48,
+        include_locked: bool = True,
+        require_ai_generated: bool = False,
+    ) -> TestSuite | None:
+        suites = self._load_all()
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+        for suite in reversed(suites):
+            if suite.get("name") != name:
+                continue
+            if domain is not None and suite.get("domain") != domain:
+                continue
+            if not include_locked and bool(suite.get("is_locked", False)):
+                continue
+
+            created_at_raw = suite.get("created_at", "")
+            try:
+                created_at = datetime.fromisoformat(str(created_at_raw).replace("Z", "+00:00"))
+            except Exception:
+                continue
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+            if created_at < cutoff:
+                continue
+
+            if require_ai_generated:
+                test_cases = suite.get("test_cases", [])
+                if not isinstance(test_cases, list) or not test_cases:
+                    continue
+                has_ai = any(
+                    isinstance(tc, dict) and str(tc.get("generated_by", "")).lower() == "ai"
+                    for tc in test_cases
+                )
+                if not has_ai:
+                    continue
+
+            try:
+                return TestSuite(**suite)
+            except Exception:
+                continue
         return None
 
     def lock_suite(self, suite_id: str) -> None:

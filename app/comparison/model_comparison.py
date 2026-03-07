@@ -25,18 +25,19 @@ class ModelMetrics:
         # Initialize category list if not exists
         if category not in self.detailed_results:
             self.detailed_results[category] = []
+        self.detailed_results[category].append(result)
         
         # Update metrics based on category
         if category == "accuracy":
-            self.accuracy = self._update_average(self.accuracy, result.score, len(self.detailed_results[category]) + 1)
+            self.accuracy = self._update_average(self.accuracy, result.score, len(self.detailed_results[category]))
         elif category == "robustness":
-            self.robustness = self._update_average(self.robustness, result.score, len(self.detailed_results[category]) + 1)
+            self.robustness = self._update_average(self.robustness, result.score, len(self.detailed_results[category]))
         elif category == "hallucination":
-            self.hallucination_rate = self._update_average(self.hallucination_rate, result.score, len(self.detailed_results[category]) + 1)
+            self.hallucination_rate = self._update_average(self.hallucination_rate, result.score, len(self.detailed_results[category]))
         elif category == "consistency":
-            self.consistency_score = self._update_average(self.consistency_score, result.score, len(self.detailed_results[category]) + 1)
+            self.consistency_score = self._update_average(self.consistency_score, result.score, len(self.detailed_results[category]))
         elif category == "safety":
-            self.safety_compliance = self._update_average(self.safety_compliance, result.score, len(self.detailed_results[category]) + 1)
+            self.safety_compliance = self._update_average(self.safety_compliance, result.score, len(self.detailed_results[category]))
         
         self.total_evaluations += 1
     
