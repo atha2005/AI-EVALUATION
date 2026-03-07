@@ -128,7 +128,25 @@ class ModelComparison:
     def get_summary(self) -> Dict[str, Any]:
         """Generate a comprehensive comparison summary."""
         if not self.model_metrics:
-            return {"error": "No models to compare"}
+            return {
+                "total_models": 0,
+                "rankings": [],
+                "averages": {
+                    "accuracy": 0.0,
+                    "robustness": 0.0,
+                    "hallucination_rate": 0.0,
+                    "consistency_score": 0.0,
+                    "safety_compliance": 0.0,
+                },
+                "best_performers": {
+                    "accuracy": None,
+                    "robustness": None,
+                    "hallucination_rate": None,
+                    "consistency": None,
+                    "safety": None,
+                },
+                "model_details": {},
+            }
         
         rankings = self.get_rankings("overall_score")
         

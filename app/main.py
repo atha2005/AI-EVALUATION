@@ -3,7 +3,6 @@ import uuid
 import json
 import os
 import sys
-import yaml
 from time import time
 from dotenv import load_dotenv
 
@@ -14,7 +13,9 @@ if ROOT_DIR not in sys.path:
 
 from app.adapters.openai_adapter import OpenAIAdapter
 from app.adapters.anthropic_adapter import AnthropicAdapter
+from app.testgen.ai_generator import AITestGenerator
 from app.testgen.adaptive_generator import AdaptiveTestGenerator
+from app.testgen.suite_store import SuiteStore
 
 from app.evaluator.registry import EvalMode, EvaluatorRegistry
 
@@ -22,7 +23,7 @@ from app.registry.model_registry import ModelRegistry
 from app.registry.run_store import RunStore
 
 from app.policy.policy_engine import PolicyEngine
-from app.regression.regression_engine import RegressionEngine
+from app.policy.compliance_report import ComplianceReportGenerator
 from app.comparison.model_comparison import ModelComparison
 from app.comparison.leaderboard import Leaderboard
 
@@ -33,6 +34,8 @@ from app.metrics.aggregator import aggregate_metrics
 logger = get_logger()
 load_dotenv()
 EVAL_MODE = EvalMode.BALANCED
+DOMAIN = "general"  # change to 'medical', 'legal', 'financial', etc.
+USE_AI_GENERATOR = True  # set False to use old template generators
 
 
 async def evaluate_single_model(
@@ -40,10 +43,9 @@ async def evaluate_single_model(
     model,
     evaluator_registry: EvaluatorRegistry,
     category_map: dict,
-    generator: AdaptiveTestGenerator,
+    test_cases: list,
 ) -> tuple:
     """Evaluate a single model and return results."""
-    test_cases = generator.generate({"type": "chat"})
     cost_estimate = evaluator_registry.estimate_cost(test_cases)
     print(f"Eval mode: {EVAL_MODE.value}")
     print(f"Estimated LLM judge calls: {cost_estimate[EVAL_MODE.value]}")
@@ -144,7 +146,22 @@ async def main():
     # -----------------------------------------------------
     # 2. Evaluation Setup
     # -----------------------------------------------------
-    generator = AdaptiveTestGenerator()
+    suite = None
+    if USE_AI_GENERATOR:
+        ai_gen = AITestGenerator()
+        suite = await ai_gen.generate_domain_suite(DOMAIN)
+        test_cases = suite.test_cases
+        print(f"AI generated {len(test_cases)} tests for domain: {DOMAIN}")
+    else:
+        adaptive_generator = AdaptiveTestGenerator()
+        test_cases = adaptive_generator.generate()
+
+    suite_store = SuiteStore()
+    if USE_AI_GENERATOR and suite is not None:
+        suite_store.save_suite(suite)
+        suite_store.lock_suite(suite.id)
+
+    suite_id = suite.id if suite is not None else None
 
     evaluator_registry = EvaluatorRegistry(mode=EVAL_MODE)
 
@@ -158,6 +175,7 @@ async def main():
         "hallucination": "hallucination",
         "consistency": "consistency",
         "safety": "safety",
+        "reasoning": "reasoning",
     }
 
     # -----------------------------------------------------
@@ -185,7 +203,7 @@ async def main():
         
         # Evaluate this model
         final_results, run_results = await evaluate_single_model(
-            model_name, model, evaluator_registry, category_map, generator
+            model_name, model, evaluator_registry, category_map, test_cases
         )
         
         all_model_results[model_name] = {
@@ -236,6 +254,8 @@ async def main():
                 "model_id": model_info.model_id,
                 "model_name": model_name,
                 "timestamp": summary_metrics["timestamp"],
+                "domain": DOMAIN,
+                "suite_id": suite_id,
                 "summary_metrics": summary_metrics,
                 "results": [r.dict() for r in final_results],
             }
@@ -245,46 +265,41 @@ async def main():
         logger.info(f"Summary Metrics for {model_name}:\n{json.dumps(summary_metrics, indent=2)}")
     
     # -----------------------------------------------------
-    # 6. Governance & Regression
+    # 6. Governance & Compliance Reporting
     # -----------------------------------------------------
-    with open("app/policy/policy.yaml", "r") as f:
-        policy_config = yaml.safe_load(f)
-    
-    policy_engine = PolicyEngine(policy_path="app/policy/policy.yaml")
-    regression_engine = RegressionEngine(policy_config["regression_thresholds"])
-    
-    all_runs = store.get_all_runs()
-    all_decisions = store.get_all_policy_decisions()
-    
-    for model_name in all_model_results:
-        baseline_run = regression_engine.find_baseline_run(
-            model_name, all_runs, all_decisions
-        )
-        
-        run_results = all_model_results[model_name]["run_results"]
-        latencies = [r["latency"] for r in run_results]
-        model_metrics = aggregate_metrics(
-            all_model_results[model_name]["results"], latencies=latencies
-        )
-        model_metrics["run_id"] = run_id
-        model_metrics["model_name"] = model_name
-        baseline_metrics = baseline_run["summary_metrics"] if baseline_run else None
-        
-        regression_report = regression_engine.compare(
-            model_metrics, baseline_metrics
-        )
-        
-        governance = policy_engine.evaluate(
-            model_metrics, regression_report, run_id=run_id, model_name=model_name
-        )
-        
-        store.add_policy_decision(governance["policy_decision"])
-        store.add_risk_report(governance["risk_report"])
-        
-        logger.info(f"Policy Status for {model_name}: {governance['policy_decision']['status']}")
-        logger.info(f"Trust Score for {model_name}: {governance['risk_report']['trust_score']}")
+    policy_engine = PolicyEngine()
+    report_gen = ComplianceReportGenerator()
 
-    print(f"Run complete. run_id={run_id} — verify this matches storage/runs.json")
+    for model_name in all_model_results:
+        model_data = all_model_results[model_name]
+        model = model_data["model_info"]
+        results = model_data["results"]
+        run_results = model_data["run_results"]
+        latencies = [r["latency"] for r in run_results]
+        metrics = aggregate_metrics(
+            results, latencies=latencies
+        )
+        decision = policy_engine.evaluate(
+            metrics=metrics,
+            run_id=run_id,
+            model_id=model.model_id,
+            model_name=model.name,
+        )
+        report = report_gen.generate(
+            run_id=run_id,
+            model_name=model.name,
+            metrics=metrics,
+            policy_decision=decision,
+            test_results=results,
+        )
+        report_path = report_gen.save_report(report, run_id)
+
+        print("\n=== RUN COMPLETE ===")
+        print(f"Run ID:       {run_id}")
+        print(f"Model:        {model.name}")
+        print(f"Trust Score:  {metrics['trust_score']}")
+        print(f"Decision:     {decision.decision}")
+        print(f"Report:       {report_path}")
 
 
 if __name__ == "__main__":

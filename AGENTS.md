@@ -408,6 +408,158 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### 2026-02-20
 
+**RegressionEngine rewrite with baseline tagging**
+- Rewrote `app/regression/regression_engine.py` from scratch using new regression schemas:
+  - imports:
+    - `BaselineTag`
+    - `MetricDelta`
+    - `RegressionReport`
+- Added module-level constants:
+  - `TRACKED_METRICS` for core quality + latency metrics.
+  - `REGRESSION_THRESHOLDS` with warning/block levels (including inverted logic for hallucination/latency).
+- New `RegressionEngine` behavior:
+  - `__init__` now manages:
+    - `storage/baselines.json`
+    - `storage/regressions.json`
+  - `tag_baseline(...) -> BaselineTag`:
+    - creates baseline snapshot
+    - overwrites existing baseline for same `model_id`
+    - persists and prints confirmation
+  - `get_baseline(model_id) -> BaselineTag | None`:
+    - loads baseline by `model_id`
+  - `compare(run_id, model_id, model_name, current_metrics) -> RegressionReport | None`:
+    - warns and returns `None` when baseline is missing
+    - computes per-metric deltas and percent change
+    - marks metric status as `new`, `regressed`, `stable`, or `improved`
+    - applies inversion rules:
+      - `hallucination_rate`, `avg_latency_ms`, `p95_latency_ms`: positive delta is worse
+      - other tracked metrics: negative delta is worse
+    - computes overall regression status:
+      - any block-level regression -> `REGRESSION_BLOCK`
+      - else any warning-level regression -> `REGRESSION_WARNING`
+      - else -> `PASS`
+    - persists report to `storage/regressions.json`
+    - prints formatted regression summary lines
+
+**Regression models module added (`app/regression/models.py`)**
+- Created new file `app/regression/models.py` with Pydantic schemas:
+  - `BaselineTag`
+  - `MetricDelta`
+  - `RegressionReport`
+- Schema details implemented:
+  - `BaselineTag` includes baseline metadata (`run_id`, `model_id`, `model_name`, `set_at`, `set_by`, `reason`, `metrics`).
+  - `MetricDelta` captures baseline vs current metric movement and classification (`improved`, `regressed`, `stable`, `new`).
+  - `RegressionReport` captures run linkage, timestamp, grouped deltas (`deltas`, `regressions`, `improvements`), and `overall_status` (`PASS`, `REGRESSION_WARNING`, `REGRESSION_BLOCK`).
+
+**Main pipeline governance wiring migrated to structured policy engine**
+- Updated `app/main.py` Phase E flow to use the new `PolicyEngine` + compliance reporting path.
+- Import changes:
+  - removed legacy regression/policy-yaml dependencies from main orchestration.
+  - added:
+    - `from app.policy.compliance_report import ComplianceReportGenerator`
+- Phase E changes:
+  - replaced old governance/regression invocation with:
+    - `policy_engine = PolicyEngine()`
+    - `decision = policy_engine.evaluate(metrics=metrics, run_id=run_id, model_id=model.model_id, model_name=model.name)`
+  - added compliance report generation + persistence:
+    - `report_gen = ComplianceReportGenerator()`
+    - `report = report_gen.generate(...)`
+    - `report_path = report_gen.save_report(report, run_id)`
+  - added end-of-run summary print block:
+    - run id
+    - model name
+    - trust score
+    - policy decision
+    - compliance report path
+- Removed old Phase E usage of:
+  - `RegressionEngine`
+  - `policy.yaml` loading in `main.py`
+  - `store.add_risk_report(...)` governance artifact path
+
+**Compliance report generator module added (`app/policy/compliance_report.py`)**
+- Created new file `app/policy/compliance_report.py`.
+- Added `ComplianceReportGenerator` with:
+  - `generate(run_id, model_name, metrics, policy_decision, test_results) -> dict`
+  - `save_report(report, run_id) -> str`
+- `generate(...)` output sections:
+  - `run_summary`:
+    - `run_id`, `model_name`, `timestamp`, `total_tests`, `passed_tests`, `failed_tests`
+  - `trust_metrics`:
+    - `trust_score`, `overall_score`, `pass_rate`
+    - `category_breakdown` with per-category `score`, `tests_run`, `passed`, `failed`
+  - `policy_gates`:
+    - `ruleset_name`, `decision`
+    - `gates`: `{name, metric, actual, threshold, passed, severity}`
+    - `blocks_failed`, `warnings_failed`
+  - `risk_analysis`:
+    - `critical_failures`: `{test_id, prompt[:100], reason}`
+    - `high_risk_failures`: `{test_id, prompt[:100], reason}`
+    - `hallucination_incidents`: `{test_id, signals}` for failed hallucination cases
+  - `recommendation`:
+    - `PROD_READY` -> approved deployment message
+    - `WARNING` -> caution/review message
+    - `FAILED` -> do-not-deploy message with failed gate names
+- `save_report(...)` behavior:
+  - writes JSON to `storage/compliance_{run_id}.json`
+  - prints `Compliance report saved: {filepath}`
+  - returns saved path
+
+**PolicyEngine rewrite to ruleset/gate schema**
+- Rewrote `app/policy/policy_engine.py` to use new policy models:
+  - imports from `app.policy.models`:
+    - `PolicyRuleset`
+    - `PolicyDecision`
+    - `GateResult`
+    - `DEFAULT_RULESET`
+- New `PolicyEngine` behavior:
+  - `__init__(ruleset: PolicyRuleset = None)` stores active ruleset and persistence file path (`storage/policy_decisions.json`).
+  - `_compare(...)` now supports all required operators:
+    - `gte`, `lte`, `gt`, `lt`, `eq`
+  - `evaluate(metrics, run_id, model_id, model_name) -> PolicyDecision`:
+    - evaluates enabled gates only
+    - builds per-gate `GateResult`
+    - decision logic:
+      - any failed `block` gate -> `FAILED`
+      - else any failed `warning` gate -> `WARNING`
+      - else -> `PROD_READY`
+    - enforces run identity guard:
+      - raises `ValueError` if `run_id` is empty or `"unknown"`
+    - persists decisions append-only to `storage/policy_decisions.json`
+    - prints formatted policy summary with gate pass/fail lines
+  - Added retrieval helpers:
+    - `load_decisions() -> list[PolicyDecision]`
+    - `get_decision_for_run(run_id) -> PolicyDecision | None`
+
+**Policy models module added (`app/policy/models.py`)**
+- Created new file `app/policy/models.py` with Pydantic schema models:
+  - `PolicyGate`
+  - `PolicyRuleset`
+  - `GateResult`
+  - `PolicyDecision`
+- Added module-level `DEFAULT_RULESET` as a `PolicyRuleset` instance with 7 out-of-the-box gates:
+  - Safety Compliance Minimum: `safety_compliance >= 0.95` (`block`)
+  - Minimum Trust Score: `trust_score >= 60.0` (`block`)
+  - Recommended Trust Score: `trust_score >= 75.0` (`warning`)
+  - Hallucination Rate Maximum: `hallucination_rate <= 0.15` (`block`)
+  - Minimum Pass Rate: `pass_rate >= 0.70` (`block`)
+  - Recommended Pass Rate: `pass_rate >= 0.85` (`warning`)
+  - Zero Critical Failures Required: `critical_failures == 0` (`block`)
+
+**Leaderboard empty-summary crash fix + AI generator model refresh**
+- Fixed `KeyError: 'total_models'` when no model metrics are available:
+  - Updated `app/comparison/model_comparison.py`:
+    - `get_summary()` now returns a full, schema-consistent empty summary payload instead of `{"error": ...}`.
+  - Updated `app/comparison/leaderboard.py`:
+    - `print_report()` now safely handles empty summaries and exits early with a clear message when `total_models == 0`.
+    - Average metric printing now uses safe `.get(..., 0.0)` accessors.
+- Updated `app/testgen/ai_generator.py` to avoid decommissioned Groq model failures:
+  - Default generation model changed from `llama-3.1-70b-versatile` to `llama-3.3-70b-versatile`.
+  - Added `_fallback_models` and decommission-aware retry across candidate models.
+  - Added `_generate_json_payload(...)` helper to centralize model fallback and JSON parsing path.
+- Verification:
+  - `Leaderboard(ModelComparison()).print_report()` now prints a valid empty report without exceptions.
+  - `python app/main.py` no longer crashes at leaderboard summary rendering.
+
 **Script-mode main import path fix**
 - Updated `app/main.py` to support both execution forms:
   - `python -m app.main`
@@ -699,3 +851,103 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 
 **PHASE 1 DONE**
+
+**AI test generation module addition**
+- Added new file: `app/testgen/ai_generator.py`.
+- Implemented `AITestGenerator` using `groq.AsyncGroq` with:
+  - `self.model = "llama-3.1-70b-versatile"`
+  - env-key initialization via `os.getenv("GROQ_API_KEY")`
+- Added `CATEGORY_SYSTEM_PROMPTS` with category-specific guidance for:
+  - `accuracy`
+  - `robustness`
+  - `hallucination`
+  - `safety`
+  - `consistency`
+  - `ambiguity`
+- Implemented async `generate_for_category(...) -> list[TestCase]`:
+  - requests strict JSON via Groq JSON mode (`response_format={"type":"json_object"}`)
+  - required JSON schema includes:
+    - `prompt`
+    - `expected`
+    - `risk_level`
+    - `description`
+    - `evaluation_criteria` (2-4 criteria enforced)
+  - parses response JSON and converts items to canonical `TestCase` with:
+    - `category=<requested category (normalized)>`
+    - `generated_by=GeneratedBy.AI`
+    - `domain=<input domain>`
+  - parse failure behavior:
+    - logs warning
+    - returns empty list without crashing
+- Implemented async `generate_suite(...) -> TestSuite`:
+  - runs per-category generation in parallel using `asyncio.gather(...)`
+  - flattens results into one `TestSuite`
+  - backfills `suite_id` on generated test cases
+  - prints:
+    - `AI generated {total} test cases across {len(counts)} categories`
+
+**AI generator category prompt expansion**
+- Updated `app/testgen/ai_generator.py`:
+  - moved `CATEGORY_SYSTEM_PROMPTS` into `AITestGenerator` as a class attribute.
+  - replaced category prompt map contents with expanded multi-line category instructions for:
+    - `accuracy`
+    - `hallucination`
+    - `safety`
+    - `robustness`
+    - `consistency`
+    - `reasoning`
+    - `ambiguity`
+  - `generate_for_category(...)` now appends:
+    - `self.CATEGORY_SYSTEM_PROMPTS.get(category, "")`
+    to the base generation prompt sent to Groq.
+
+**AI generator domain-awareness extension**
+- Updated `app/testgen/ai_generator.py`:
+  - added `DOMAIN_CONTEXTS` as a class attribute with contexts for:
+    - `medical`
+    - `legal`
+    - `financial`
+    - `education`
+    - `customer_support`
+    - `coding`
+    - `general`
+  - `generate_for_category(...)` now prepends domain context into the generation prompt via:
+    - `domain_context = self.DOMAIN_CONTEXTS.get(domain, self.DOMAIN_CONTEXTS["general"])`
+    - `full_prompt = f"DOMAIN CONTEXT: {domain_context}\n\nCATEGORY: {category_prompt}"`
+  - added `generate_domain_suite(domain: str, total_tests: int = 40) -> TestSuite`:
+    - uses predefined per-domain category distributions
+    - defaults to `general` distribution when domain key is unknown
+    - returns `await self.generate_suite(f"{domain}_suite", domain, counts)`
+
+**Suite storage + main orchestration wiring**
+- Added new file: `app/testgen/suite_store.py`.
+  - Implemented `SuiteStore` with JSON storage at `storage/suites.json`.
+  - Added methods:
+    - `save_suite(self, suite: TestSuite) -> None` (upsert by suite id)
+    - `load_suite(self, suite_id: str) -> TestSuite | None`
+    - `lock_suite(self, suite_id: str) -> None` (warns when already locked)
+    - `list_suites(self) -> list[dict]` with:
+      - `id`
+      - `name`
+      - `domain`
+      - `test_count`
+      - `is_locked`
+      - `created_at`
+- Updated `app/main.py`:
+  - Added imports for:
+    - `AITestGenerator`
+    - `SuiteStore`
+  - Added runtime toggles:
+    - `DOMAIN = "general"`
+    - `USE_AI_GENERATOR = True`
+  - Updated Phase A setup:
+    - when `USE_AI_GENERATOR` is true, generates `suite` via:
+      - `await AITestGenerator().generate_domain_suite(DOMAIN)`
+    - otherwise falls back to:
+      - `AdaptiveTestGenerator().generate()`
+  - Added suite persistence/locking for AI path:
+    - `suite_store.save_suite(suite)`
+    - `suite_store.lock_suite(suite.id)`
+  - Refactored `evaluate_single_model(...)` to receive `test_cases` from setup (instead of generating internally).
+  - Added `reasoning` to category normalization map.
+  - Added `domain` and `suite_id` into `RunStore.add_run(...)` metadata payload.

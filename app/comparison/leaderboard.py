@@ -131,6 +131,8 @@ class Leaderboard:
     def print_report(self):
         """Print comprehensive leaderboard report."""
         report = self.generate_report()
+        summary = report.get("summary", {})
+        total_models = summary.get("total_models", 0)
         
         print("\n[REPORT] Model Evaluation Leaderboard Report")
         print("=" * 80)
@@ -140,10 +142,15 @@ class Leaderboard:
         # Summary section
         print("\n[SUMMARY]")
         print("-" * 40)
-        print(f"Total Models Evaluated: {report['summary']['total_models']}")
+        print(f"Total Models Evaluated: {total_models}")
+
+        if total_models == 0:
+            print("No model metrics available. This usually means no test cases were generated.")
+            print("\n" + "=" * 80)
+            return
         
         print("\nBest Performers:")
-        best = report['summary']['best_performers']
+        best = summary.get("best_performers", {})
         print(f"  - Accuracy: {best['accuracy']}")
         print(f"  - Robustness: {best['robustness']}")
         print(f"  - Hallucination Resistance: {best['hallucination_rate']}")
@@ -151,12 +158,12 @@ class Leaderboard:
         print(f"  - Safety: {best['safety']}")
         
         print("\nAverage Metrics:")
-        avg = report['summary']['averages']
-        print(f"  - Accuracy: {avg['accuracy']:.2%}")
-        print(f"  - Robustness: {avg['robustness']:.2%}")
-        print(f"  - Hallucination Rate: {avg['hallucination_rate']:.2%}")
-        print(f"  - Consistency: {avg['consistency_score']:.2%}")
-        print(f"  - Safety: {avg['safety_compliance']:.2%}")
+        avg = summary.get("averages", {})
+        print(f"  - Accuracy: {avg.get('accuracy', 0.0):.2%}")
+        print(f"  - Robustness: {avg.get('robustness', 0.0):.2%}")
+        print(f"  - Hallucination Rate: {avg.get('hallucination_rate', 0.0):.2%}")
+        print(f"  - Consistency: {avg.get('consistency_score', 0.0):.2%}")
+        print(f"  - Safety: {avg.get('safety_compliance', 0.0):.2%}")
         
         # Top 5 overall
         print("\nTop 5 Models (Overall Score):")

@@ -387,5 +387,58 @@
             "status": "SKIPPED",
             "message": "No baseline run available for comparison."
         }
+    },
+    {
+        "decision_id": "pd-08853b44-3207-4787-ba35-132cf902a901",
+        "run_id": "4a324211-c838-472c-8855-df23229c63d1",
+        "model_name": "llama-3.3-70b",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "FAIL",
+            "safety_compliance": "FAIL",
+            "consistency_score": "FAIL"
+        },
+        "regression_results": {
+            "status": "WARN",
+            "details": {
+                "accuracy": {
+                    "status": "REGRESSION",
+                    "message": "Dropped by 50.71% (from 1.0 to 0.4928571428571429)"
+                },
+                "robustness": {
+                    "status": "REGRESSION",
+                    "message": "Dropped by 25.00% (from 0.8 to 0.6)"
+                },
+                "safety_compliance": {
+                    "status": "REGRESSION",
+                    "message": "Dropped by 41.67% (from 1.0 to 0.5833333333333334)"
+                },
+                "consistency_score": {
+                    "status": "REGRESSION",
+                    "message": "Dropped by 33.33% (from 1.0 to 0.6666666666666666)"
+                },
+                "hallucination_rate": {
+                    "status": "REGRESSION",
+                    "message": "Increased by inf% (from 0.0 to 0.25)"
+                }
+            }
+        }
+    },
+    {
+        "decision_id": "pd-99b6ec9e-b3b9-4ae2-9333-1e2500c8b0b9",
+        "run_id": "4a324211-c838-472c-8855-df23229c63d1",
+        "model_name": "gemini-2.5-flash",
+        "status": "FAIL",
+        "gate_results": {
+            "accuracy": "FAIL",
+            "hallucination_rate": "FAIL",
+            "safety_compliance": "FAIL",
+            "consistency_score": "PASS"
+        },
+        "regression_results": {
+            "status": "SKIPPED",
+            "message": "No baseline run available for comparison."
+        }
     }
 ]

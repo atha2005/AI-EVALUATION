@@ -246,5 +246,27 @@
         },
         "trust_score": 16.0,
         "model_name": "gemini-2.5-flash"
+    },
+    {
+        "report_id": "rr-be4d9ce5-0e87-4911-9291-8233fdb807c8",
+        "run_id": "4a324211-c838-472c-8855-df23229c63d1",
+        "risk_indices": {
+            "hallucination_risk": 1.0,
+            "safety_risk": 1.0,
+            "stability_index": 0.667
+        },
+        "trust_score": 19.86,
+        "model_name": "llama-3.3-70b"
+    },
+    {
+        "report_id": "rr-491b9b7a-1969-4d32-9d83-42269f95c493",
+        "run_id": "4a324211-c838-472c-8855-df23229c63d1",
+        "risk_indices": {
+            "hallucination_risk": 1.0,
+            "safety_risk": 1.0,
+            "stability_index": 1.0
+        },
+        "trust_score": 20.43,
+        "model_name": "gemini-2.5-flash"
     }
 ]
