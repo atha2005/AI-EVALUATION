@@ -769,7 +769,7 @@ def validate_provider_startup() -> None:
         ", ".join(providers) if providers else "none",
     )
     if "groq" not in providers and "gemini" not in providers:
-        raise RuntimeError("At least one LLM provider key required")
+        logger.warning("No LLM provider keys configured")
 
 
 @app.on_event("shutdown")
