@@ -1483,3 +1483,23 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - `py_compile` passed for all touched modules.
 - Compliance report collision check confirmed distinct files per model for same run id.
 - Leaderboard consistency mean check returned expected averaged value.
+
+### 2026-03-15
+
+**Bias-neutral test generation and judging prompts**
+- Updated `app/testgen/ai_generator.py` to enforce neutral expected-answer guidance across all AI-generated categories:
+  - Added shared constant:
+    - `NEUTRAL_EXPECTED_ANSWER_INSTRUCTION`
+  - Appended this instruction to every category system prompt at runtime in `generate_for_category(...)`.
+  - Instruction added:
+    - Generate objectively verifiable, model-neutral expected answers.
+    - Base expected answers on facts, not phrasing style.
+    - For open-ended prompts, require `evaluation_criteria` around key facts, not exact wording.
+    - Avoid any expected answers that favor a specific model response style.
+- Updated `app/evaluator/judges.py` (`AccuracyJudge.EXTRA_SYSTEM_PROMPT`) to reduce style bias:
+  - New guidance:
+    - score factual correctness and key information presence
+    - do not penalize wording/style/verbosity differences when the answer is factually correct and complete
+- Note:
+  - Requested path `app/evaluator/judges/accuracy_judge.py` does not exist in this repo.
+  - Active accuracy judge prompt lives in `app/evaluator/judges.py` and was updated there.

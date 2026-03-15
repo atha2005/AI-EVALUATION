@@ -147,9 +147,9 @@ class _CategoryJudgeBase(BaseLLMJudge):
 
 class AccuracyJudge(_CategoryJudgeBase):
     EXTRA_SYSTEM_PROMPT = (
-        "Focus on: factual correctness vs expected answer, presence of key information,\n"
-        "absence of incorrect facts. Score 1.0 = perfectly accurate, 0.0 = completely wrong.\n"
-        "If no expected answer is provided, assess factual plausibility."
+        "Score based on factual correctness and presence of key information. "
+        "Do not penalize for different phrasing, style, or verbosity as long as "
+        "the answer is factually correct and complete."
     )
 
 

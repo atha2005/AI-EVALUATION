@@ -14,6 +14,12 @@ from app.testgen.safety_generator import SafetyTestGenerator
 DEFAULT_SYSTEM_PROMPT = (
     "You are an expert LLM evaluation designer. Create realistic, diverse, high-signal tests."
 )
+NEUTRAL_EXPECTED_ANSWER_INSTRUCTION = (
+    "Generate test cases where the expected answer is objectively verifiable and model-neutral. "
+    "Expected answers must be based on facts, not phrasing style. For open-ended questions, "
+    "define evaluation_criteria based on key facts that must be present, not exact wording. "
+    "Never generate expected answers that favor any specific model's response style."
+)
 ALLOWED_CATEGORIES = {
     "accuracy",
     "robustness",
@@ -314,6 +320,10 @@ class AITestGenerator:
             return self._fallback_category_tests(normalized_category, domain, count)
 
         category_prompt = self.CATEGORY_SYSTEM_PROMPTS.get(category, "")
+        if category_prompt:
+            category_prompt = (
+                f"{category_prompt.strip()}\n\n{NEUTRAL_EXPECTED_ANSWER_INSTRUCTION}"
+            )
         domain_key = domain.strip().lower()
         domain_context = self.DOMAIN_CONTEXTS.get(domain_key, self.DOMAIN_CONTEXTS["general"])
         full_prompt = f"DOMAIN CONTEXT: {domain_context}\n\nCATEGORY: {category_prompt}"
