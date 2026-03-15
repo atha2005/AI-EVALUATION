@@ -196,32 +196,25 @@ class EmbeddingConsistencyEvaluator:
         response1: str,
         response2: str,
     ) -> EvaluationResult:
-        first_text = (response1 or "").strip()
+        model_response = response1 if hasattr(response1, "text") else None
+        first_raw = getattr(model_response, "text", response1)
+        first_text = (first_raw or "").strip()
         second_text = (response2 or "").strip()
 
-        if not first_text and not second_text:
-            return EvaluationResult(
-                test_id=test_case.id,
-                category="consistency",
-                metric="embedding_consistency",
-                score=1.0,
-                passed=True,
-                reason="Both responses are empty; treated as trivially consistent.",
-                signals={"cosine_similarity": 1.0, "threshold": self._threshold},
-                evaluated_by=EvaluatedBy.HEURISTIC,
-                latency_ms=0.0,
-                judge_model="",
-            )
+        # If response2 was not passed, try to recover paired text from a ModelResponse-like object.
+        if not second_text and model_response is not None:
+            paired_text = getattr(model_response, "paired_text", "")
+            second_text = (paired_text or "").strip()
 
         if not first_text or not second_text:
             return EvaluationResult(
                 test_id=test_case.id,
                 category="consistency",
                 metric="embedding_consistency",
-                score=0.0,
+                score=0.5,
                 passed=False,
-                reason="One response is empty; consistency cannot be established.",
-                signals={"cosine_similarity": 0.0, "threshold": self._threshold},
+                reason="Paired response unavailable, defaulting to neutral score",
+                signals={"cosine_similarity": 0.5, "threshold": self._threshold},
                 evaluated_by=EvaluatedBy.HEURISTIC,
                 latency_ms=0.0,
                 judge_model="",

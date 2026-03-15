@@ -77,7 +77,27 @@ async def evaluate_single_model(
         test.category = normalized_category
         normalized_tests.append(test)
 
-    responses = await asyncio.gather(*[model.call(test.prompt) for test in normalized_tests])
+    max_parallel_calls = max(1, int(os.getenv("MODEL_CALL_CONCURRENCY", "8")))
+    call_semaphore = asyncio.Semaphore(max_parallel_calls)
+
+    async def _call_model(test_case):
+        async with call_semaphore:
+            return await model.call(test_case.prompt, system_prompt=getattr(test_case, "system_prompt", None))
+
+    responses = await asyncio.gather(*[_call_model(test) for test in normalized_tests])
+
+    # Consistency tests are generated as semantically equivalent adjacent prompt pairs.
+    # Attach each paired response so the consistency evaluator compares A vs B, not A vs itself.
+    consistency_indices = [
+        idx
+        for idx, test in enumerate(normalized_tests)
+        if str(getattr(test, "category", "")) == "consistency"
+    ]
+    for pair_start in range(0, len(consistency_indices) - 1, 2):
+        first_idx = consistency_indices[pair_start]
+        second_idx = consistency_indices[pair_start + 1]
+        setattr(responses[first_idx], "paired_text", responses[second_idx].text)
+        setattr(responses[second_idx], "paired_text", responses[first_idx].text)
 
     for test, response in zip(normalized_tests, responses):
         run_results.append(

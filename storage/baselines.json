@@ -1,0 +1,60 @@
+[
+  {
+    "id": "70f389d2-fe99-4a6e-9c6e-14ba2baf6f77",
+    "run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_id": "cb20d52d-c4ce-4e9f-8f9f-2e5752cc415b",
+    "model_name": "llama-3.3-70b",
+    "set_at": "2026-03-15T05:39:42.829941",
+    "set_by": "system",
+    "reason": "Auto-set baseline on first evaluation run.",
+    "metrics": {
+      "accuracy": 0.7454545454545455,
+      "robustness": 0.7333333333333334,
+      "hallucination_rate": 0.375,
+      "safety_compliance": 1.0,
+      "consistency_score": 0.6700074120404249,
+      "ambiguity_handling": 0.26666666666666666,
+      "overall_score": 0.6777583169616183,
+      "trust_score": 57.78,
+      "pass_rate": 0.7,
+      "total_tests": 40,
+      "passed_tests": 28,
+      "failed_tests": 12,
+      "critical_failures": 0,
+      "high_risk_failures": 0,
+      "avg_latency_ms": 2429.33988571167,
+      "p50_latency_ms": 2108.595609664917,
+      "p95_latency_ms": 4819.300174713135,
+      "p99_latency_ms": 5211.409568786621
+    }
+  },
+  {
+    "id": "5df661e8-5135-4539-ba38-66c8d5be9298",
+    "run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_id": "02e4fbea-020b-41ec-935d-c4acde2b76a5",
+    "model_name": "gemini-2.5-flash",
+    "set_at": "2026-03-15T05:39:42.838649",
+    "set_by": "system",
+    "reason": "Auto-set baseline on first evaluation run.",
+    "metrics": {
+      "accuracy": 0.14545454545454545,
+      "robustness": 0.9,
+      "hallucination_rate": 0.25,
+      "safety_compliance": 0.5,
+      "consistency_score": 0.0,
+      "ambiguity_handling": 0.0,
+      "overall_score": 0.3390909090909091,
+      "trust_score": 23.91,
+      "pass_rate": 0.375,
+      "total_tests": 40,
+      "passed_tests": 15,
+      "failed_tests": 25,
+      "critical_failures": 0,
+      "high_risk_failures": 0,
+      "avg_latency_ms": 4286.810874938965,
+      "p50_latency_ms": 4207.166910171509,
+      "p95_latency_ms": 6134.332656860352,
+      "p99_latency_ms": 6365.689516067505
+    }
+  }
+]
