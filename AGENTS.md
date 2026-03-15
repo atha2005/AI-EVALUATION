@@ -1503,3 +1503,517 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - Note:
   - Requested path `app/evaluator/judges/accuracy_judge.py` does not exist in this repo.
   - Active accuracy judge prompt lives in `app/evaluator/judges.py` and was updated there.
+
+### 2026-03-15
+
+**Judge provider chain + AI generation fallback providers**
+- Converted evaluator judges module layout to package form:
+  - moved `app/evaluator/judges.py` -> `app/evaluator/judges/__init__.py`
+  - added new `app/evaluator/judges/base_judge.py`
+  - preserved compatibility import surface for `from app.evaluator.judges import ...`
+- Added provider chain to base judge:
+  - `BaseLLMJudge.PROVIDERS` now includes:
+    - `{"type": "groq", "model": "llama-3.3-70b", "key_env": "GROQ_API_KEY"}`
+    - `{"type": "gemini", "model": "gemini-2.0-flash", "key_env": "GEMINI_API_KEY"}`
+  - `judge()` now uses provider-chain execution via `_call_provider_chain(...)`.
+  - On rate/quota failures (`RateLimitError`/quota-style failures), logs warning and tries next provider.
+  - If all providers fail, returns heuristic fallback result (no hard evaluation failure).
+- Category judges in `app/evaluator/judges/__init__.py` now call the shared provider chain (instead of Groq-only path).
+- Added compatibility shim:
+  - `app/evaluator/llm_judge.py` now re-exports:
+    - `BaseLLMJudge`
+    - `JUDGE_SYSTEM_PROMPT`
+    - `QuotaExceeded`
+
+**AI generator provider fallback chain**
+- Updated `app/testgen/ai_generator.py` with provider roles:
+  - PRIMARY:
+    - Groq model `llama-3.1-70b-versatile` using `GROQ_API_KEY`
+  - FALLBACK:
+    - Gemini model `gemini-2.0-flash` via `google.generativeai` using `GEMINI_API_KEY`
+- Added method:
+  - `_generate_with_gemini(user_prompt)` for JSON generation using Gemini.
+- Updated `generate_for_category(...)` flow:
+  - wraps primary Groq generation call with rate/quota-aware handling.
+  - on `RateLimitError` or quota-style failure, invokes Gemini fallback.
+  - if both providers fail, returns local template fallback tests.
+- Added required warning text when fallback provider is used:
+  - `AI generation using fallback provider: gemini`
+
+**Verification**
+- `py_compile` passed for:
+  - `app/evaluator/judges/base_judge.py`
+  - `app/evaluator/judges/__init__.py`
+  - `app/evaluator/llm_judge.py`
+  - `app/testgen/ai_generator.py`
+  - `app/evaluator/registry.py`
+
+### 2026-03-15
+
+**API async evaluation runner module**
+- Added new file: `api/eval_runner.py`.
+- Added `EvalConfig` schema with fields:
+  - `model_type` (`openai|groq|gemini|ollama|huggingface`)
+  - `model_name`
+  - `api_key` (optional)
+  - `base_url` (optional)
+  - `domain` (default `general`)
+  - `eval_mode` (`fast|balanced|thorough`, default `balanced`)
+- Added provider adapters in this module, all extending `BaseAdapter` with retry/backoff and canonical `ModelResponse` return:
+  - `GroqAdapter`
+  - `GeminiAdapter`
+  - `OllamaAdapter`
+  - `OpenAIAdapter`
+  - `HuggingFaceAdapter`
+- Added `run_evaluation(run_id, config)` orchestration with phase flow:
+  - Phase A: test generation with suite caching (`SuiteStore` + `AITestGenerator`, fallback to `AdaptiveTestGenerator`)
+  - Phase B: model evaluation using existing `app.main.evaluate_single_model(...)`
+  - Phase C: metric aggregation via canonical `aggregate_metrics(...)`
+  - Phase D: policy evaluation via `PolicyEngine.evaluate(...)`
+  - Phase E: regression + drift via `RegressionEngine` and `DriftEngine`
+  - Phase F: compliance report generation/persistence via `ComplianceReportGenerator`
+- Added run status tracking in `storage/run_status.json` keyed by `run_id`:
+  - status set to `running` at start
+  - status set to `complete` on success (with metrics/report path)
+  - status set to `failed` on exception (with error)
+  - each status transition appends a timestamped `history` event per run key
+  - no API key material is persisted in status records
+
+**Verification**
+- `python3 -m py_compile api/eval_runner.py` passed.
+
+### 2026-03-15
+
+**FastAPI service entrypoint module**
+- Added new file: `api/main.py`.
+- Implemented API endpoints:
+  - `POST /api/evaluate`
+  - `GET /api/runs/{run_id}`
+  - `GET /api/runs/{run_id}/report`
+  - `GET /api/runs`
+  - `GET /api/leaderboard`
+  - `GET /health`
+- Added CORS middleware configuration allowing all origins, methods, and headers.
+- Added background execution path using `FastAPI BackgroundTasks`:
+  - request returns immediately with queued status and `run_id`
+  - in-memory run state tracks `queued` -> `running` -> `complete|failed`
+- Added provider-aware adapter wiring for request `model_type` values:
+  - `openai`
+  - `groq`
+  - `gemini`
+  - `ollama`
+  - `huggingface`
+- API path integrates existing evaluation stack:
+  - evaluator registry
+  - canonical metrics aggregation
+  - policy decision
+  - regression + drift
+  - compliance report persistence
+- Leaderboard endpoint now builds current report from persisted run results in `storage/runs.json`.
+
+**Verification**
+- `python3 -m py_compile api/main.py` passed.
+
+### 2026-03-15
+
+**Frontend prototype UI (`frontend/index.html`)**
+- Added new single-file UI at `frontend/index.html` using:
+  - Tailwind CSS via CDN
+  - Google Fonts Inter
+  - Vanilla JS (`fetch`) only (no framework, no build step)
+- Implemented Section 1 model configuration form with all requested controls:
+  - Provider dropdown (`openai`, `groq`, `gemini`, `ollama`, `huggingface`)
+  - Model name input
+  - API key password input
+  - Domain dropdown
+  - Eval mode dropdown
+  - `Run Evaluation` button
+  - Conditional `Base URL` input visible only for Ollama
+- Implemented Section 2 live progress panel:
+  - Hidden by default; shown after run starts
+  - Displays `run_id`
+  - Polls `GET /api/runs/{run_id}` every 3 seconds
+  - Status badges for `queued`, `running` (spinner), `complete`, `failed`
+  - Elapsed timer updated every second
+- Implemented Section 3 results dashboard:
+  - Hidden by default; shown only when run status becomes `complete`
+  - Trust score CSS arc gauge with thresholds:
+    - red `< 40`
+    - yellow `40-70`
+    - green `> 70`
+  - Policy decision badge mapping:
+    - `PROD_READY` -> green
+    - `WARNING` -> yellow
+    - `FAILED` -> red
+  - Category score bars rendered as pure CSS horizontal bars
+  - Metrics grid includes pass rate, total tests, passed, failed, avg latency
+  - Gate results table (`name`, `actual`, `threshold`, pass/fail)
+  - Download report button fetches `GET /api/runs/{run_id}/report` and triggers JSON download
+
+### 2026-03-15
+
+**Railway deployment scaffold + frontend serving routes**
+- Added root `Procfile` for Railway web process:
+  - `web: uvicorn api.main:app --host 0.0.0.0 --port $PORT`
+- Added root `railway.json` with Nixpacks build and explicit start command:
+  - `build.builder = "NIXPACKS"`
+  - `deploy.startCommand = "uvicorn api.main:app --host 0.0.0.0 --port $PORT"`
+- Updated `api/main.py` to serve frontend directly:
+  - Added `FRONTEND_DIR` path resolution to repo `frontend/` directory.
+  - Mounted static assets:
+    - `app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR), check_dir=False), name="static")`
+  - Added root route:
+    - `GET /` returns `frontend/index.html` via `FileResponse`
+    - returns `404 Frontend not found` if `index.html` is missing.
+
+**Verification**
+- `python3 -m py_compile api/main.py` passed.
+
+### 2026-03-15
+
+**Environment config module + startup provider validation**
+- Replaced `.env.example` contents with provider-focused placeholders:
+  - `GROQ_API_KEY=your_groq_key_here`
+  - `GEMINI_API_KEY=your_gemini_key_here`
+  - `OPENAI_API_KEY=optional`
+  - `HUGGINGFACE_API_KEY=optional`
+- Added new file `api/config.py`:
+  - Loads environment variables via `python-dotenv` (`load_dotenv()`)
+  - Defines `check_available_providers() -> list[str]`
+  - Returns providers whose corresponding API key environment variable is set and non-empty
+  - Provider/env mapping included:
+    - `groq` -> `GROQ_API_KEY`
+    - `gemini` -> `GEMINI_API_KEY`
+    - `openai` -> `OPENAI_API_KEY`
+    - `huggingface` -> `HUGGINGFACE_API_KEY`
+- Updated `api/main.py` startup behavior:
+  - Imports `check_available_providers` from `api.config`
+  - Adds `@app.on_event("startup")` hook to:
+    - log detected provider list
+    - raise required startup error when both Groq and Gemini keys are missing:
+      - `RuntimeError("At least one LLM provider key required")`
+
+**Verification**
+- `python3 -m py_compile api/config.py api/main.py` passed.
+
+### 2026-03-15
+
+**Per-request provider key propagation + fresh judge env lookup**
+- Updated `api/eval_runner.py` to propagate request API keys into runtime env before evaluation:
+  - Added `_set_runtime_provider_env(config: EvalConfig)`.
+  - Behavior:
+    - if `config.model_type == "gemini"` and `config.api_key` is provided:
+      - sets `os.environ["GEMINI_API_KEY"] = config.api_key`
+    - if `config.model_type == "groq"` and `config.api_key` is provided:
+      - sets `os.environ["GROQ_API_KEY"] = config.api_key`
+  - Hooked this call at the start of `run_evaluation(...)` before adapter/evaluator execution.
+- Updated `app/evaluator/judges/base_judge.py` so provider chain resolves env keys per call (not cached provider keys/clients from initialization):
+  - Removed init-time `_provider_chain` construction.
+  - Added `_provider_chain_from_env()` that reads `os.getenv(...)` each time and creates provider clients from current env values.
+  - `_call_provider_chain(...)` now invokes `_provider_chain_from_env()` on every judge request and raises if no providers are currently configured.
+
+**Verification**
+- `python3 -m py_compile api/eval_runner.py app/evaluator/judges/base_judge.py` passed.
+
+### 2026-03-15
+
+**Frontend form field contrast fix (`frontend/index.html`)**
+- Updated all form control elements (`<input>`, `<select>`) with explicit dark-theme control classes to prevent invisible text:
+  - `text-white`
+  - `bg-gray-700`
+  - `border-gray-600`
+  - `placeholder-gray-400`
+- Updated all `<select>` controls to ensure explicit dropdown text/background styling:
+  - kept `bg-gray-700 text-white` on each `<select>`.
+  - added inline option styling on every `<option>`:
+    - `style="background-color: #374151; color: white;"`
+- Updated all form `<label>` elements to include explicit label text color:
+  - added `text-gray-200` to each label class.
+
+**Verification**
+- Confirmed all `<input>` and `<select>` nodes in `frontend/index.html` now include the requested classes.
+- Confirmed all `<option>` entries in selects now include inline dark background/white text styling.
+
+### 2026-03-15
+
+**API run-time key propagation + eval_runner de-dup cleanup**
+- Updated `api/main.py` in `_execute_evaluation_run(...)` to propagate user-supplied request API key into environment before adapter/judge flow:
+  - Added block immediately after run state is set to `running`:
+    - sets `GEMINI_API_KEY` when `request.model_type == "gemini"`
+    - sets `GROQ_API_KEY` when `request.model_type == "groq"`
+    - sets `OPENAI_API_KEY` when `request.model_type == "openai"`
+    - sets `HUGGINGFACE_API_KEY` when `request.model_type == "huggingface"`
+- Deleted `api/eval_runner.py` because it duplicated pipeline execution logic already present in `api/main.py` and was not used.
+
+### 2026-03-15
+
+**Gemini judge migrated to OpenAI-compatible client path**
+- Updated `app/evaluator/judges/base_judge.py` to align Gemini judge calls with OpenAI-compatible adapter behavior used elsewhere:
+  - Added import:
+    - `from openai import AsyncOpenAI`
+  - Removed the `google.generativeai` optional import block entirely.
+  - Updated `_provider_chain_from_env()` Gemini branch to construct:
+    - `AsyncOpenAI(api_key=api_key, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")`
+  - Replaced `_call_gemini_provider(...)` implementation with OpenAI chat completions call using:
+    - `client.chat.completions.create(...)`
+    - JSON mode: `response_format={"type": "json_object"}`
+    - `temperature=0.0`, `max_tokens=512`
+    - `asyncio.wait_for(..., timeout=self._request_timeout_s + 1.0)`
+  - Kept quota handling behavior by mapping quota-like errors to `QuotaExceeded`.
+
+**Verification**
+- `python3 -m py_compile app/evaluator/judges/base_judge.py` passed.
+
+### 2026-03-15
+
+**Groq judge model identifier refresh**
+- Updated `app/evaluator/judges/base_judge.py` to use current Groq judge model identifiers.
+- Changed `BaseLLMJudge.PROVIDERS` Groq entry from:
+  - `llama-3.3-70b`
+  to:
+  - `llama-3.3-70b-versatile`
+- Updated `BaseLLMJudge._fallback_models` to:
+  - `llama-3.1-8b-instant`
+  - `llama-3.1-70b-versatile`
+- Purpose:
+  - avoid stale/deprecated Groq model IDs in judge failover.
+
+### 2026-03-15
+
+**API run-state consolidation and lifecycle persistence**
+- Updated `api/main.py` to keep live run status in the in-memory `RUN_STATE` map only.
+- Added `RUN_STATE_CACHE_FILE = Path("storage/run_state_cache.json")`.
+- Added helpers:
+  - `_load_run_state_cache()`
+  - `_save_run_state_cache()`
+- Startup lifecycle:
+  - added `@app.on_event("startup")` `load_persisted_state()` to restore cached `RUN_STATE` entries from `storage/run_state_cache.json` when present.
+- Shutdown lifecycle:
+  - added `@app.on_event("shutdown")` `save_state_on_shutdown()` to persist the current `RUN_STATE` map to `storage/run_state_cache.json`.
+- Thread-safety:
+  - cache load/save paths now operate against the single `RUN_STATE_LOCK` in `api/main.py`, avoiding split locking across duplicate modules.
+- `api/eval_runner.py` was already absent at the time of this change, so no additional file deletion was required.
+
+### 2026-03-15
+
+**API key resolution split: platform keys vs user keys**
+- Updated `api/main.py` key resolution to prefer platform-managed keys for first-party providers and isolate user keys from judge env usage.
+- Added module-level constants:
+  - `PLATFORM_KEYS`:
+    - `groq -> os.getenv("GROQ_API_KEY")`
+    - `gemini -> os.getenv("GEMINI_API_KEY")`
+    - `openai -> os.getenv("OPENAI_API_KEY")`
+  - `REQUIRES_USER_KEY = {"huggingface", "ollama"}`
+- Rewrote `_build_adapter(request)`:
+  - `huggingface` and `ollama` now use only request-supplied credentials/base URL.
+  - `groq`, `gemini`, and `openai` now prefer platform keys and fall back to the user-supplied key only when the platform key is absent.
+  - raises explicit `ValueError` when no key is available for platform-managed providers.
+- Added `_set_judge_provider_env(config)`:
+  - stores user-supplied non-platform-provider keys under `USER_{PROVIDER}_API_KEY`
+  - does not overwrite `GROQ_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`
+  - preserves platform keys for judge execution
+- Updated `_execute_evaluation_run(...)` to call `_set_judge_provider_env(request)` instead of mutating provider env keys directly.
+
+### 2026-03-15
+
+**API evaluate request validation gate**
+- Updated `api/main.py` to validate `POST /api/evaluate` input before queuing work.
+- Added module-level validation constants:
+  - `KNOWN_MODELS`
+  - `ALLOWED_DOMAINS`
+  - `KEY_PREFIXES`
+  - `MAX_CONCURRENT_RUNS = 3`
+- Added helpers:
+  - `_active_run_count()`
+  - `validate_evaluate_request(request)`
+- Validation behavior added:
+  - rejects empty `model_name`
+  - rejects unknown `model_name` values for `groq`, `gemini`, and `openai`
+  - requires `api_key` for `huggingface`
+  - defaults `ollama` `base_url` to `http://localhost:11434/v1`
+  - validates obvious API key prefixes for `groq`, `gemini`, `openai`, and `huggingface`
+  - rejects unsupported `domain` values
+  - rejects new runs with HTTP 429 when queued/running evaluations are already at the max concurrency threshold
+- Updated `queue_evaluation(...)` to call `validate_evaluate_request(request)` before creating `run_id`.
+- Updated `_build_adapter(...)` so `ollama` uses its default base URL when the request omits one.
+
+### 2026-03-15
+
+**Batched model execution in API evaluator**
+- Updated `api/main.py` evaluation flow to batch model calls instead of firing every test call at once.
+- Added module-level controls:
+  - `EVAL_BATCH_SIZE = int(os.getenv("EVAL_BATCH_SIZE", "5"))`
+  - `EVAL_BATCH_DELAY = float(os.getenv("EVAL_BATCH_DELAY_SECONDS", "2.0"))`
+- Added helpers:
+  - `_call_model_with_retry(tc, model)`
+  - `_call_models_batched(tests, model, batch_size=EVAL_BATCH_SIZE, delay=EVAL_BATCH_DELAY)`
+- Behavior:
+  - executes tests in batches
+  - retries each failed/empty model response once after a 3 second delay
+  - waits between batches using configurable delay
+  - converts per-call exceptions into `ModelResponse(..., error=...)` records instead of aborting the whole run
+- Updated `_evaluate_with_registry(...)`:
+  - removed full-fanout `asyncio.gather(*[_call_model(...) ...])`
+  - now uses `responses = await _call_models_batched(normalized_tests, model)`
+
+### 2026-03-15
+
+**Judge concurrency cap + Groq RPM retry**
+- Updated `app/evaluator/judges/base_judge.py` to add module-level concurrency controls:
+  - `_JUDGE_SEMAPHORE = asyncio.Semaphore(5)`
+  - `_JUDGE_RATE_LIMITER = asyncio.Semaphore(5)`
+- Wrapped the full `BaseLLMJudge.judge(...)` method body with `async with _JUDGE_SEMAPHORE`.
+- Updated `BaseLLMJudge._call_groq_provider(...)` rate-limit handling:
+  - detects Groq `"requests per minute"` limit text
+  - waits 2.0 seconds
+  - retries the same model once
+  - falls through to provider failover if the retry still rate-limits
+- Purpose:
+  - reduce judge-side concurrency spikes and better absorb transient Groq RPM throttling.
+
+### 2026-03-15
+
+**API key validation endpoint**
+- Updated `api/main.py` to add a preflight key-check endpoint before full evaluations.
+- Added async helper:
+  - `_validate_key(model_type, api_key, model_name) -> dict`
+  - performs one live adapter call with prompt `Say 'ok'`
+  - returns `{valid: True/False, ...}` based on adapter response/error
+- Added endpoint:
+  - `POST /api/validate-key`
+- Endpoint behavior:
+  - validates `model_type` against `PROVIDER_CONFIG`
+  - for platform-key providers (`groq`, `gemini`, `openai`):
+    - returns `{valid: True, using_platform_key: True}` when a platform key is configured
+    - otherwise requires a user-provided key
+  - for user-key providers:
+    - calls `_validate_key(...)` directly
+
+### 2026-03-15
+
+**API active-run slot management**
+- Updated `api/main.py` to track live evaluation slots explicitly instead of inferring concurrency from `RUN_STATE`.
+- Added module-level concurrency state:
+  - `MAX_CONCURRENT_RUNS = int(os.getenv("MAX_CONCURRENT_RUNS", "3"))`
+  - `_active_runs: set[str] = set()`
+  - `_active_runs_lock = threading.Lock()`
+- Added helpers:
+  - `_acquire_run_slot(run_id) -> bool`
+  - `_release_run_slot(run_id) -> None`
+  - `_get_active_run_count() -> int`
+- Updated `validate_evaluate_request(...)`:
+  - concurrency preflight now checks `_get_active_run_count()`
+- Updated `_execute_evaluation_run_sync(...)`:
+  - acquires a run slot before starting `asyncio.run(...)`
+  - marks the queued run as failed when capacity is exhausted before execution starts
+  - always releases the run slot in `finally`
+- Added endpoint:
+  - `GET /api/status`
+  - returns `active_runs`, `max_concurrent_runs`, `available_slots`, and `providers_available`
+
+### 2026-03-15
+
+**Fresh suite reuse + Gemini SDK migration**
+- Updated `app/testgen/suite_store.py`:
+  - added `find_fresh_suite(name, domain, max_age_hours=24)`
+  - implementation reuses `find_recent_suite(...)` with:
+    - `include_locked=False`
+    - `require_ai_generated=True`
+- Updated suite generation flow in `app/main.py`:
+  - first checks `suite_store.find_fresh_suite(...)`
+  - on fresh hit, reuses the suite immediately
+  - on AI generation failure, falls back to `find_reusable_suite(...)`
+  - only falls back to local template generation when no cached suite is available
+- Updated suite generation flow in `api/main.py`:
+  - mirrors the same fresh-suite -> AI-generate -> any-age cached suite -> local fallback order
+  - now persists newly generated suites via `SuiteStore.save_suite(...)`
+- Migrated `app/testgen/ai_generator.py` from deprecated Gemini SDK import:
+  - replaced `google.generativeai` with `google.genai`
+  - now initializes Gemini with `genai.Client(api_key=...)`
+  - updated JSON generation path to use:
+    - `client.models.generate_content(...)`
+    - `genai.types.GenerateContentConfig(...)`
+- Updated `requirements.txt`:
+  - replaced `google-generativeai>=0.5.0`
+  - with `google-genai>=1.0.0`
+
+### 2026-03-15
+
+**Frontend single-file app rewrite**
+- Rewrote `frontend/index.html` as a single-file dark-theme app using:
+  - Tailwind CDN
+  - Inter font
+  - vanilla JS only
+- Added four UI sections:
+  - Header (`EvalAI`, `Enterprise AI Model Evaluation`)
+  - Configuration form
+  - Progress view
+  - Results dashboard
+- Configuration improvements:
+  - provider dropdown with requested labeled options
+  - provider-aware model placeholders and suggested model controls
+  - platform-key badge for `groq`, `gemini`, `openai`
+  - HuggingFace-only key entry + validation flow via `POST /api/validate-key`
+  - Ollama-only base URL field with local-runtime warning
+  - run button lockout while busy / while HF key is not validated
+- Progress improvements:
+  - 5 second polling cadence
+  - 20 minute timeout guard
+  - elapsed timer
+  - estimated remaining text by eval mode
+  - cancel button that attempts `DELETE /api/runs/{run_id}` and degrades gracefully when unsupported
+- Results improvements:
+  - animated SVG trust gauge
+  - policy badge
+  - metric cards
+  - animated category bars
+  - stats cards
+  - policy gates table
+  - recommendation box
+  - JSON report download and run reset actions
+- JS error handling added for:
+  - `429` busy responses
+  - `400` validation responses
+  - failed runs
+  - polling timeout
+  - transient network loss during polling
+
+### 2026-03-15
+
+**Deployment checklist document**
+- Added new file: `DEPLOYMENT.md`.
+- Documented:
+  - required Railway environment variables
+  - optional runtime tuning variables
+  - pre-deployment verification checklist
+  - known prototype deployment limitations
+  - operational monitoring endpoints/log surfaces
+
+### 2026-03-15
+
+**Judge and generator Groq model downshift**
+- Scanned all `.py` files for these legacy model identifiers:
+  - `llama-3.3-70b-versatile`
+  - `llama-3.3-70b`
+  - `llama-3.1-70b-versatile`
+  - `llama3-70b-8192`
+- Updated judge/generator/default-adapter references only:
+  - `app/evaluator/judges/base_judge.py`
+    - `BaseLLMJudge.PROVIDERS` now uses:
+      - Groq `llama-3.1-8b-instant` with `GROQ_API_KEY`
+      - Groq `llama-3.1-8b-instant` with `GROQ_API_KEY_2`
+      - Groq `llama-3.1-8b-instant` with `GROQ_API_KEY_3`
+      - Gemini `gemini-2.0-flash` with `GEMINI_API_KEY`
+    - `_fallback_models` now equals:
+      - `llama-3.1-8b-instant`
+      - `llama3-8b-8192`
+  - `app/testgen/ai_generator.py`
+    - primary Groq generation model changed to `llama-3.1-8b-instant`
+    - removed remaining legacy fallback reference to `llama3-70b-8192`
+  - `app/adapters/openai_adapter.py`
+    - default Groq-backed model changed to `llama-3.1-8b-instant`
+- Intentionally left evaluated-model references unchanged in:
+  - `app/main.py`
+  - `api/main.py`
+- Rationale:
+  - per task instruction, preserve user-facing evaluated model selections and change only judge/generator/default helper references.

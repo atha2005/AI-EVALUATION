@@ -17,7 +17,7 @@ from app.adapters.base import BaseAdapter, ModelResponse
 
 
 class OpenAIAdapter(BaseAdapter):
-    def __init__(self, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, model: str = "llama-3.1-8b-instant"):
         load_dotenv()
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:

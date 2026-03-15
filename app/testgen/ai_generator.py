@@ -3,7 +3,12 @@ import json
 import os
 from typing import Optional
 
-from groq import AsyncGroq, BadRequestError
+from groq import AsyncGroq, BadRequestError, RateLimitError
+
+try:
+    import google.genai as genai
+except (ImportError, ModuleNotFoundError):
+    genai = None
 
 from app.core.schemas import GeneratedBy, TestCase, TestSuite
 from app.testgen.ambiguity_generator import AmbiguityTestGenerator
@@ -139,13 +144,17 @@ class AITestGenerator:
     }
 
     def __init__(self):
-        api_key = os.getenv("GROQ_API_KEY")
-        self.client = AsyncGroq(api_key=api_key) if api_key else None
-        self.model = "llama-3.3-70b-versatile"
+        primary_key = os.getenv("GROQ_API_KEY")
+        self.client = AsyncGroq(api_key=primary_key) if primary_key else None
+        self.model = "llama-3.1-8b-instant"
         self._fallback_models = [
             "llama-3.1-8b-instant",
-            "llama3-70b-8192",
         ]
+        self.gemini_model = "gemini-2.0-flash"
+        self.gemini_client = None
+        gemini_key = os.getenv("GEMINI_API_KEY")
+        if gemini_key and genai is not None:
+            self.gemini_client = genai.Client(api_key=gemini_key)
         self._remote_generation_blocked = False
         self._remote_generation_warned = False
         self._quota_limited_hit = False
@@ -157,9 +166,18 @@ class AITestGenerator:
 
     def _is_quota_limited_error(self, exc: Exception) -> bool:
         text = str(exc).lower()
-        return (
-            ("rate limit reached" in text and "tokens per day" in text)
-            or "rate_limit_exceeded" in text
+        return any(
+            marker in text
+            for marker in [
+                "rate limit reached",
+                "tokens per day",
+                "rate_limit_exceeded",
+                "quota",
+                "quota exceeded",
+                "resource exhausted",
+                "too many requests",
+                "429",
+            ]
         )
 
     def _warn_fallback_once(self, reason: str) -> None:
@@ -314,11 +332,6 @@ class AITestGenerator:
         if self._remote_generation_blocked:
             return self._fallback_category_tests(normalized_category, domain, count)
 
-        if not os.getenv("GROQ_API_KEY") or self.client is None:
-            self._remote_generation_blocked = True
-            self._warn_fallback_once("GROQ_API_KEY not set")
-            return self._fallback_category_tests(normalized_category, domain, count)
-
         category_prompt = self.CATEGORY_SYSTEM_PROMPTS.get(category, "")
         if category_prompt:
             category_prompt = (
@@ -351,20 +364,44 @@ class AITestGenerator:
             "- expected may be null when open-ended.\n"
         )
 
-        try:
-            payload = await self._generate_json_payload(user_prompt)
-        except json.JSONDecodeError:
-            print(
-                f"WARNING: Failed to parse AI-generated JSON for category '{category}'."
-            )
-            return self._fallback_category_tests(normalized_category, domain, count)
-        except Exception as exc:
-            if self._is_quota_limited_error(exc):
-                self._remote_generation_blocked = True
-                self._quota_limited_hit = True
-                self._warn_fallback_once("Groq TPD quota exhausted")
-            else:
-                print(f"WARNING: AI generation failed for category '{category}': {exc}")
+        payload = None
+        should_try_gemini = not os.getenv("GROQ_API_KEY") or self.client is None
+        groq_error: Optional[Exception] = None
+
+        if not should_try_gemini:
+            try:
+                payload = await self._generate_json_payload(user_prompt)
+            except RateLimitError as exc:
+                groq_error = exc
+                should_try_gemini = True
+            except Exception as exc:
+                if self._is_quota_limited_error(exc):
+                    groq_error = exc
+                    should_try_gemini = True
+                else:
+                    print(f"WARNING: AI generation failed for category '{category}': {exc}")
+                    return self._fallback_category_tests(normalized_category, domain, count)
+
+        if should_try_gemini:
+            self._quota_limited_hit = True
+            if groq_error is not None:
+                self._warn_fallback_once(f"Primary provider unavailable: {groq_error}")
+            print("AI generation using fallback provider: gemini")
+            try:
+                payload = await self._generate_with_gemini(user_prompt)
+            except json.JSONDecodeError:
+                print(
+                    f"WARNING: Failed to parse AI-generated JSON for category '{category}'."
+                )
+                return self._fallback_category_tests(normalized_category, domain, count)
+            except Exception as gem_exc:
+                print(
+                    f"WARNING: AI generation failed for category '{category}' "
+                    f"with fallback provider: {gem_exc}"
+                )
+                return self._fallback_category_tests(normalized_category, domain, count)
+
+        if payload is None:
             return self._fallback_category_tests(normalized_category, domain, count)
 
         raw_cases = payload.get("test_cases", [])
@@ -462,6 +499,40 @@ class AITestGenerator:
         if last_error:
             raise last_error
         return {}
+
+    async def _generate_with_gemini(self, user_prompt: str) -> dict:
+        if self.gemini_client is None or genai is None:
+            raise ValueError("GEMINI_API_KEY not set")
+
+        prompt = (
+            f"{DEFAULT_SYSTEM_PROMPT}\n\n"
+            "Return strict JSON only (no markdown).\n\n"
+            f"{user_prompt}"
+        )
+
+        def _generate_sync() -> str:
+            response = self.gemini_client.models.generate_content(
+                model=self.gemini_model,
+                contents=prompt,
+                config=genai.types.GenerateContentConfig(
+                    temperature=0.3,
+                    response_mime_type="application/json",
+                ),
+            )
+
+            text = getattr(response, "text", None)
+            if isinstance(text, str) and text.strip():
+                return text.strip()
+
+            parts = getattr(response, "parts", []) or []
+            for part in parts:
+                part_text = getattr(part, "text", None)
+                if isinstance(part_text, str) and part_text.strip():
+                    return part_text.strip()
+            return "{}"
+
+        raw = await asyncio.to_thread(_generate_sync)
+        return json.loads(raw or "{}")
 
     async def generate_suite(
         self,

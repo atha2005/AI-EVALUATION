@@ -1,13 +1,10 @@
-import asyncio
 import json
 import time
 from typing import Any, Dict, List, Optional
 
-from groq import BadRequestError, RateLimitError, APIConnectionError, APITimeoutError
-
 from app.adapters.base import ModelResponse
 from app.core.schemas import EvaluatedBy, EvaluationResult, TestCase
-from app.evaluator.llm_judge import BaseLLMJudge, JUDGE_SYSTEM_PROMPT
+from app.evaluator.judges.base_judge import BaseLLMJudge, JUDGE_SYSTEM_PROMPT
 
 
 class _CategoryJudgeBase(BaseLLMJudge):
@@ -17,44 +14,10 @@ class _CategoryJudgeBase(BaseLLMJudge):
         return f"{JUDGE_SYSTEM_PROMPT}\n\n{self.EXTRA_SYSTEM_PROMPT}".strip()
 
     async def _call_groq_with_system_prompt(self, judge_prompt: str) -> str:
-        backoff_seconds = [1, 2, 4]
-        candidate_models = [self.model] + [
-            m for m in getattr(self, "_fallback_models", []) if m != self.model
-        ]
-        active_model_idx = 0
-
-        def _is_model_decommissioned(exc: BadRequestError) -> bool:
-            text = str(exc).lower()
-            return "decommissioned" in text or "model_decommissioned" in text
-
-        for attempt in range(3):
-            try:
-                active_model = candidate_models[active_model_idx]
-                completion = await self._create_completion(
-                    model=active_model,
-                    messages=[
-                        {"role": "system", "content": self._system_prompt()},
-                        {"role": "user", "content": judge_prompt},
-                    ],
-                )
-                self.model = active_model
-                if completion.choices and completion.choices[0].message:
-                    return (completion.choices[0].message.content or "").strip()
-                return ""
-            except (APITimeoutError, asyncio.TimeoutError):
-                if attempt == 2:
-                    return ""
-                await asyncio.sleep(backoff_seconds[attempt])
-            except (RateLimitError, APIConnectionError):
-                if attempt == 2:
-                    raise
-                await asyncio.sleep(backoff_seconds[attempt])
-            except BadRequestError as exc:
-                if _is_model_decommissioned(exc) and active_model_idx < len(candidate_models) - 1:
-                    active_model_idx += 1
-                    continue
-                return ""
-        return ""
+        return await self._call_provider_chain(
+            judge_prompt=judge_prompt,
+            system_prompt=self._system_prompt(),
+        )
 
     async def _judge_with_prompt(self, judge_prompt: str) -> Dict[str, Any]:
         return await self._judge_with_prompt_context(
@@ -80,7 +43,7 @@ class _CategoryJudgeBase(BaseLLMJudge):
         for parse_attempt in range(2):
             try:
                 raw_response = await self._call_groq_with_system_prompt(judge_prompt)
-            except (RateLimitError, APIConnectionError, APITimeoutError, asyncio.TimeoutError):
+            except Exception:
                 latency_ms = (time.perf_counter() - started_at) * 1000
                 return {
                     "score": fallback["score"],
