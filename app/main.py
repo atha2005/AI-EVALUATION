@@ -189,36 +189,27 @@ async def main():
     suite = None
     if USE_AI_GENERATOR:
         suite_name = f"{DOMAIN}_suite"
-        suite = suite_store.find_reusable_suite(name=suite_name, domain=DOMAIN)
-        if suite is not None:
-            print(f"Reusing cached suite: {suite.name} ({suite.id})")
+        fresh_suite = suite_store.find_fresh_suite(suite_name, DOMAIN)
+        if fresh_suite is not None:
+            suite = fresh_suite
+            print(f"Reusing fresh suite: {suite.name} ({suite.id})")
         else:
             ai_gen = AITestGenerator()
-            generated_suite = await ai_gen.generate_domain_suite(DOMAIN)
-            if ai_gen.quota_limited():
-                cached_suite = suite_store.find_recent_suite(
-                    name=suite_name,
-                    domain=DOMAIN,
-                    max_age_hours=48,
-                    include_locked=True,
-                    require_ai_generated=True,
-                )
-                if cached_suite is not None:
-                    suite = cached_suite
-                    print(
-                        f"Groq quota hit; reusing recent AI suite: {suite.name} ({suite.id})"
-                    )
-                else:
-                    suite = generated_suite
-                    print(
-                        "Groq quota hit and no recent AI-generated suite found; "
-                        "using local fallback suite for this run."
-                    )
-            else:
+            try:
+                generated_suite = await ai_gen.generate_domain_suite(DOMAIN)
                 suite = generated_suite
                 suite_store.save_suite(suite)
-        test_cases = suite.test_cases
-        print(f"AI generated {len(test_cases)} tests for domain: {DOMAIN}")
+            except Exception as exc:
+                any_suite = suite_store.find_reusable_suite(name=suite_name, domain=DOMAIN)
+                if any_suite is not None:
+                    suite = any_suite
+                    print(f"WARNING: Using cached suite (AI gen failed: {exc})")
+        if suite is not None:
+            test_cases = suite.test_cases
+            print(f"AI generated {len(test_cases)} tests for domain: {DOMAIN}")
+        else:
+            adaptive_generator = AdaptiveTestGenerator()
+            test_cases = adaptive_generator.generate()
     else:
         adaptive_generator = AdaptiveTestGenerator()
         test_cases = adaptive_generator.generate()

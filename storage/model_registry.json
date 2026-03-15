@@ -69,6 +69,20 @@
         "temperature": 0.2,
         "top_p": 1.0
       }
+    },
+    {
+      "model_id": "b905d87e-ab8a-4dcd-a1d2-d39092a18cfb",
+      "name": "Gemini 2.5",
+      "provider": "GEMINI",
+      "version": "v1.0",
+      "parameters": {}
+    },
+    {
+      "model_id": "6253e662-b95c-4965-acc4-f0d6c497b2a4",
+      "name": "Gemini",
+      "provider": "GEMINI",
+      "version": "v1.0",
+      "parameters": {}
     }
   ]
 }

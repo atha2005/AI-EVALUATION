@@ -65,6 +65,17 @@ class SuiteStore:
                 continue
         return None
 
+    def find_fresh_suite(
+        self, name: str, domain: str, max_age_hours: int = 24
+    ) -> TestSuite | None:
+        return self.find_recent_suite(
+            name=name,
+            domain=domain,
+            max_age_hours=max_age_hours,
+            include_locked=False,
+            require_ai_generated=True,
+        )
+
     def find_recent_suite(
         self,
         name: str,

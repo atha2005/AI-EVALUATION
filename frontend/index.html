@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EvalAI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind = {
+      config: {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "sans-serif"],
+            },
+            colors: {
+              ink: "#07111f",
+              panel: "#0e1728",
+              panelSoft: "#111d31",
+              line: "#22304b",
+              accent: "#4fd1c5",
+              accent2: "#7dd3fc",
+              warn: "#fbbf24",
+              danger: "#fb7185",
+              success: "#34d399",
+            },
+            boxShadow: {
+              panel: "0 24px 80px rgba(2, 6, 23, 0.42)",
+            },
+            keyframes: {
+              shimmer: {
+                '0%': { transform: 'translateX(-100%)' },
+                '100%': { transform: 'translateX(250%)' },
+              },
+              rise: {
+                '0%': { opacity: '0', transform: 'translateY(18px)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              },
+              pulseSoft: {
+                '0%, 100%': { opacity: '0.5' },
+                '50%': { opacity: '1' },
+              },
+            },
+            animation: {
+              shimmer: 'shimmer 1.8s linear infinite',
+              rise: 'rise 420ms ease-out forwards',
+              pulseSoft: 'pulseSoft 1.8s ease-in-out infinite',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at top left, rgba(79, 209, 197, 0.14), transparent 30%),
+        radial-gradient(circle at top right, rgba(125, 211, 252, 0.12), transparent 28%),
+        radial-gradient(circle at bottom center, rgba(251, 191, 36, 0.08), transparent 34%),
+        #07111f;
+    }
+
+    .glass {
+      background: linear-gradient(180deg, rgba(14, 23, 40, 0.96), rgba(10, 18, 31, 0.96));
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      box-shadow: 0 24px 80px rgba(2, 6, 23, 0.4);
+    }
+
+    .input-shell {
+      background: rgba(12, 22, 38, 0.9);
+      border: 1px solid rgba(100, 116, 139, 0.3);
+    }
+
+    .input-shell:focus-within {
+      border-color: rgba(79, 209, 197, 0.85);
+      box-shadow: 0 0 0 3px rgba(79, 209, 197, 0.16);
+    }
+
+    .progress-track::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 32%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+      animation: shimmer 1.8s linear infinite;
+    }
+
+    .metric-fill {
+      transform-origin: left center;
+      transition: transform 700ms ease, width 700ms ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans text-slate-100 antialiased">
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+    <section class="glass overflow-hidden rounded-[28px]">
+      <div class="border-b border-white/5 px-6 py-8 sm:px-8 lg:px-10">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div class="inline-flex items-center gap-3 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.28em] text-cyan-200">
+              <span class="inline-flex h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_18px_rgba(103,232,249,0.9)]"></span>
+              Enterprise Evaluation Console
+            </div>
+            <div class="mt-5 flex items-center gap-4">
+              <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-400 to-emerald-300 text-xl font-black text-slate-950 shadow-lg shadow-cyan-900/30">E</div>
+              <div>
+                <h1 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">EvalAI</h1>
+                <p class="mt-1 text-sm text-slate-400 sm:text-base">Enterprise AI Model Evaluation</p>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="rounded-2xl border border-white/5 bg-white/5 px-4 py-3">
+              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Platform</p>
+              <p class="mt-2 text-sm font-semibold text-slate-200">Groq, Gemini, OpenAI</p>
+            </div>
+            <div class="rounded-2xl border border-white/5 bg-white/5 px-4 py-3">
+              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Governance</p>
+              <p class="mt-2 text-sm font-semibold text-slate-200">Trust, policy, drift</p>
+            </div>
+            <div class="rounded-2xl border border-white/5 bg-white/5 px-4 py-3">
+              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Runtime</p>
+              <p id="statusProviders" class="mt-2 text-sm font-semibold text-slate-200">Checking...</p>
+            </div>
+            <div class="rounded-2xl border border-white/5 bg-white/5 px-4 py-3">
+              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Queue</p>
+              <p id="statusSlots" class="mt-2 text-sm font-semibold text-slate-200">Loading...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid gap-6 px-6 py-6 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:px-10 lg:py-8">
+        <section class="rounded-[24px] border border-white/5 bg-white/[0.03] p-5 sm:p-6 animate-rise">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200/80">Section 1</p>
+              <h2 class="mt-2 text-2xl font-bold text-white">Configuration</h2>
+            </div>
+            <div id="globalBusyBadge" class="hidden rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">Server Busy</div>
+          </div>
+
+          <form id="configForm" class="mt-6 space-y-5">
+            <div class="grid gap-5 md:grid-cols-2">
+              <label class="block">
+                <span class="mb-2 block text-sm font-medium text-slate-300">Provider</span>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <select id="modelProvider" name="model_type" class="w-full bg-transparent text-sm font-medium text-white outline-none">
+                    <option value="groq">🤖 Groq (Free - Platform Key)</option>
+                    <option value="gemini">💎 Gemini (Free - Platform Key)</option>
+                    <option value="openai">🔮 OpenAI (Free - Platform Key)</option>
+                    <option value="huggingface">🤗 HuggingFace (Your Key Required)</option>
+                    <option value="ollama">🦙 Ollama (Local Only)</option>
+                  </select>
+                </div>
+              </label>
+
+              <label class="block">
+                <span class="mb-2 block text-sm font-medium text-slate-300">Model Name</span>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <input id="modelName" name="model_name" type="text" class="w-full bg-transparent text-sm text-white placeholder-slate-500 outline-none" placeholder="llama-3.3-70b-versatile" autocomplete="off" />
+                </div>
+              </label>
+            </div>
+
+            <div>
+              <div class="mb-2 flex items-center justify-between gap-4">
+                <span class="text-sm font-medium text-slate-300">Suggested Models</span>
+                <span id="providerHint" class="text-xs text-slate-500">Provider-aware defaults</span>
+              </div>
+              <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+                <div id="suggestionChips" class="flex flex-wrap gap-2"></div>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <select id="modelSuggestionSelect" class="w-full bg-transparent text-sm text-white outline-none"></select>
+                </div>
+              </div>
+            </div>
+
+            <div id="platformKeyBadgeWrap" class="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-300/20 text-emerald-300">✓</span>
+                <span class="font-medium">Platform Key</span>
+                <span class="text-emerald-200/70">This provider uses the platform-managed key.</span>
+              </div>
+            </div>
+
+            <div id="apiKeySection" class="hidden">
+              <label class="block">
+                <span id="apiKeyLabel" class="mb-2 block text-sm font-medium text-slate-300">HuggingFace API Token (hf_...)</span>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <input id="apiKey" name="api_key" type="password" class="w-full bg-transparent text-sm text-white placeholder-slate-500 outline-none" placeholder="hf_..." autocomplete="off" />
+                </div>
+              </label>
+              <div class="mt-3 flex flex-wrap items-center gap-3">
+                <button id="validateKeyBtn" type="button" class="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-4 py-2.5 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/15 disabled:cursor-not-allowed disabled:opacity-50">
+                  <span id="validateKeySpinner" class="hidden h-4 w-4 animate-spin rounded-full border-2 border-cyan-200/30 border-t-cyan-100"></span>
+                  Validate Key
+                </button>
+                <div id="keyValidationStatus" class="hidden rounded-full px-3 py-1 text-xs font-semibold"></div>
+              </div>
+            </div>
+
+            <div id="baseUrlSection" class="hidden rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4">
+              <label class="block">
+                <span class="mb-2 block text-sm font-medium text-slate-200">Base URL</span>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <input id="baseUrl" name="base_url" type="text" value="http://localhost:11434" class="w-full bg-transparent text-sm text-white placeholder-slate-500 outline-none" />
+                </div>
+              </label>
+              <p class="mt-3 text-sm text-amber-100">⚠️ Ollama only works when running locally</p>
+            </div>
+
+            <div class="grid gap-5 md:grid-cols-2">
+              <label class="block">
+                <span class="mb-2 block text-sm font-medium text-slate-300">Domain</span>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <select id="domain" name="domain" class="w-full bg-transparent text-sm text-white outline-none">
+                    <option value="general">general</option>
+                    <option value="medical">medical</option>
+                    <option value="legal">legal</option>
+                    <option value="financial">financial</option>
+                    <option value="coding">coding</option>
+                  </select>
+                </div>
+              </label>
+
+              <label class="block">
+                <span class="mb-2 block text-sm font-medium text-slate-300">Eval Mode</span>
+                <div class="input-shell rounded-2xl px-4 py-3">
+                  <select id="evalMode" name="eval_mode" class="w-full bg-transparent text-sm text-white outline-none">
+                    <option value="fast">fast (5 min)</option>
+                    <option value="balanced" selected>balanced (10 min)</option>
+                    <option value="thorough">thorough (15 min)</option>
+                  </select>
+                </div>
+              </label>
+            </div>
+
+            <div id="formAlert" class="hidden rounded-2xl border px-4 py-3 text-sm"></div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="runBtn" type="submit" class="inline-flex min-w-[190px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+                <span id="runSpinner" class="hidden h-4 w-4 animate-spin rounded-full border-2 border-slate-950/30 border-t-slate-950"></span>
+                <span id="runBtnText">Run Evaluation</span>
+              </button>
+              <button id="resetBtn" type="button" class="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10">Reset</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="rounded-[24px] border border-white/5 bg-white/[0.03] p-5 sm:p-6 animate-rise" style="animation-delay: 110ms;">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200/80">Live Readiness</p>
+            <h2 class="mt-2 text-2xl font-bold text-white">Operational Snapshot</h2>
+          </div>
+          <div class="mt-6 grid gap-4 sm:grid-cols-2">
+            <div class="rounded-2xl border border-white/5 bg-slate-950/30 p-4">
+              <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Server Slots</p>
+              <p id="serverSlotCount" class="mt-3 text-3xl font-extrabold text-white">-</p>
+              <p id="serverSlotMeta" class="mt-2 text-sm text-slate-400">Fetching queue status</p>
+            </div>
+            <div class="rounded-2xl border border-white/5 bg-slate-950/30 p-4">
+              <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Current State</p>
+              <div id="serverStateBadge" class="mt-3 inline-flex rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-100">Idle</div>
+              <p class="mt-2 text-sm text-slate-400">The run button automatically locks while an evaluation is active.</p>
+            </div>
+          </div>
+          <div class="mt-5 rounded-2xl border border-white/5 bg-slate-950/30 p-4">
+            <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Expected Timeline</p>
+            <ul class="mt-4 space-y-3 text-sm text-slate-300">
+              <li class="flex items-start gap-3"><span class="mt-1 h-2 w-2 rounded-full bg-cyan-300"></span><span><strong class="text-white">Fast:</strong> lightweight pass focused on critical checks.</span></li>
+              <li class="flex items-start gap-3"><span class="mt-1 h-2 w-2 rounded-full bg-amber-300"></span><span><strong class="text-white">Balanced:</strong> recommended mode with policy and trust analysis.</span></li>
+              <li class="flex items-start gap-3"><span class="mt-1 h-2 w-2 rounded-full bg-emerald-300"></span><span><strong class="text-white">Thorough:</strong> expanded coverage for final release decisions.</span></li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="progressSection" class="mt-6 hidden rounded-[28px] glass p-6 sm:p-8 animate-rise">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200/80">Section 3</p>
+          <h2 class="mt-2 text-2xl font-bold text-white">Evaluation Progress</h2>
+          <p class="mt-2 text-sm text-slate-400">Real-time orchestration view for the active run.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <div id="statusBadge" class="inline-flex rounded-full border px-3 py-1 text-xs font-semibold"></div>
+          <button id="cancelBtn" type="button" class="inline-flex items-center justify-center rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-2.5 text-sm font-semibold text-rose-100 transition hover:bg-rose-400/15">Cancel</button>
+        </div>
+      </div>
+
+      <div class="mt-6 grid gap-4 md:grid-cols-4">
+        <div class="rounded-2xl border border-white/5 bg-white/[0.03] p-4 md:col-span-2">
+          <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Run ID</p>
+          <p id="runIdText" class="mt-3 break-all font-mono text-sm text-slate-100"></p>
+        </div>
+        <div class="rounded-2xl border border-white/5 bg-white/[0.03] p-4">
+          <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Elapsed Time</p>
+          <p id="elapsedText" class="mt-3 text-2xl font-bold text-white">00:00</p>
+        </div>
+        <div class="rounded-2xl border border-white/5 bg-white/[0.03] p-4">
+          <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Estimated Remaining</p>
+          <p id="remainingText" class="mt-3 text-sm font-semibold text-slate-200">(~5-10 min for balanced mode)</p>
+        </div>
+      </div>
+
+      <div class="mt-6 rounded-2xl border border-white/5 bg-white/[0.03] p-5">
+        <div class="flex items-center justify-between gap-4">
+          <p class="text-sm font-medium text-slate-300">Execution Status</p>
+          <p id="pollingHint" class="text-xs text-slate-500">Polling every 5 seconds</p>
+        </div>
+        <div class="progress-track relative mt-4 h-3 overflow-hidden rounded-full bg-slate-800">
+          <div class="absolute inset-0 bg-gradient-to-r from-cyan-400/35 via-sky-300/30 to-cyan-400/35"></div>
+        </div>
+      </div>
+
+      <div id="progressAlert" class="mt-4 hidden rounded-2xl border px-4 py-3 text-sm"></div>
+    </section>
+
+    <section id="resultsSection" class="mt-6 hidden rounded-[28px] glass p-6 sm:p-8 animate-rise">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200/80">Section 4</p>
+          <h2 class="mt-2 text-2xl font-bold text-white">Results</h2>
+          <p class="mt-2 text-sm text-slate-400">Decision-ready metrics, policy outcomes, and deployment guidance.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="downloadBtn" type="button" class="inline-flex items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-4 py-2.5 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/15">Download JSON Report</button>
+          <button id="runAnotherBtn" type="button" class="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10">Run Another</button>
+        </div>
+      </div>
+
+      <div class="mt-8 grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <div class="rounded-[24px] border border-white/5 bg-white/[0.03] p-5">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="text-sm font-medium text-slate-300">Trust Score</p>
+              <p class="mt-2 text-xs uppercase tracking-[0.22em] text-slate-500">Animated governance gauge</p>
+            </div>
+            <div id="policyBadge" class="inline-flex rounded-full border px-3 py-1 text-xs font-semibold"></div>
+          </div>
+          <div class="mt-6 flex justify-center">
+            <svg id="trustGauge" viewBox="0 0 240 160" class="h-56 w-full max-w-[280px] overflow-visible">
+              <defs>
+                <linearGradient id="trustGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ef4444"></stop>
+                  <stop offset="50%" stop-color="#fbbf24"></stop>
+                  <stop offset="100%" stop-color="#22c55e"></stop>
+                </linearGradient>
+              </defs>
+              <path d="M 30 130 A 90 90 0 0 1 210 130" fill="none" stroke="rgba(100,116,139,0.2)" stroke-width="18" stroke-linecap="round"></path>
+              <path id="trustGaugeArc" d="M 30 130 A 90 90 0 0 1 210 130" fill="none" stroke="url(#trustGradient)" stroke-width="18" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-1000"></path>
+              <circle id="trustGaugeNeedle" cx="30" cy="130" r="7" fill="#e2e8f0" class="transition-all duration-1000"></circle>
+            </svg>
+          </div>
+          <div class="-mt-8 text-center">
+            <p id="trustScoreText" class="text-5xl font-extrabold text-white">0</p>
+            <p class="mt-1 text-xs uppercase tracking-[0.22em] text-slate-500">Trust Score / 100</p>
+          </div>
+          <div class="mt-6 rounded-2xl border border-white/5 bg-slate-950/30 p-4">
+            <p class="text-xs uppercase tracking-[0.22em] text-slate-500">Recommendation</p>
+            <p id="recommendationText" class="mt-3 text-sm leading-6 text-slate-200"></p>
+          </div>
+        </div>
+
+        <div class="space-y-6">
+          <div class="grid gap-4 md:grid-cols-5" id="metricCards"></div>
+
+          <div class="rounded-[24px] border border-white/5 bg-white/[0.03] p-5">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <p class="text-sm font-medium text-slate-300">Category Bar Chart</p>
+                <p class="mt-1 text-xs uppercase tracking-[0.22em] text-slate-500">Animated category performance</p>
+              </div>
+            </div>
+            <div id="categoryBars" class="mt-6 space-y-4"></div>
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-5" id="keyStats"></div>
+        </div>
+      </div>
+
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="rounded-[24px] border border-white/5 bg-white/[0.03] p-5">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-sm font-medium text-slate-300">Policy Gates</p>
+              <p class="mt-1 text-xs uppercase tracking-[0.22em] text-slate-500">Pass/fail evidence across deployment thresholds</p>
+            </div>
+          </div>
+          <div class="mt-5 overflow-hidden rounded-2xl border border-white/5">
+            <table class="min-w-full divide-y divide-white/5 text-sm">
+              <thead class="bg-slate-950/40 text-slate-400">
+                <tr>
+                  <th class="px-4 py-3 text-left font-medium">Gate</th>
+                  <th class="px-4 py-3 text-left font-medium">Actual</th>
+                  <th class="px-4 py-3 text-left font-medium">Threshold</th>
+                  <th class="px-4 py-3 text-left font-medium">Result</th>
+                </tr>
+              </thead>
+              <tbody id="gatesBody" class="divide-y divide-white/5 bg-slate-950/20"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rounded-[24px] border border-white/5 bg-white/[0.03] p-5">
+          <p class="text-sm font-medium text-slate-300">Risk Summary</p>
+          <div class="mt-5 space-y-4" id="riskSummary"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PROVIDERS = {
+      groq: {
+        placeholder: "llama-3.3-70b-versatile",
+        suggestions: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+        platformKey: true,
+        showApiKey: false,
+        showBaseUrl: false,
+      },
+      gemini: {
+        placeholder: "gemini-2.5-flash",
+        suggestions: ["gemini-2.5-flash", "gemini-2.0-flash"],
+        platformKey: true,
+        showApiKey: false,
+        showBaseUrl: false,
+      },
+      openai: {
+        placeholder: "gpt-4o-mini",
+        suggestions: ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"],
+        platformKey: true,
+        showApiKey: false,
+        showBaseUrl: false,
+      },
+      huggingface: {
+        placeholder: "username/model-name",
+        suggestions: [],
+        platformKey: false,
+        showApiKey: true,
+        showBaseUrl: false,
+      },
+      ollama: {
+        placeholder: "llama2",
+        suggestions: [],
+        platformKey: false,
+        showApiKey: false,
+        showBaseUrl: true,
+      },
+    };
+
+    const MODE_LABELS = {
+      fast: "(~5 min for fast mode)",
+      balanced: "(~5-10 min for balanced mode)",
+      thorough: "(~15 min for thorough mode)",
+    };
+
+    const configForm = document.getElementById("configForm");
+    const providerEl = document.getElementById("modelProvider");
+    const modelNameEl = document.getElementById("modelName");
+    const modelSuggestionSelectEl = document.getElementById("modelSuggestionSelect");
+    const suggestionChipsEl = document.getElementById("suggestionChips");
+    const providerHintEl = document.getElementById("providerHint");
+    const apiKeySectionEl = document.getElementById("apiKeySection");
+    const apiKeyLabelEl = document.getElementById("apiKeyLabel");
+    const apiKeyEl = document.getElementById("apiKey");
+    const platformKeyBadgeWrapEl = document.getElementById("platformKeyBadgeWrap");
+    const validateKeyBtnEl = document.getElementById("validateKeyBtn");
+    const validateKeySpinnerEl = document.getElementById("validateKeySpinner");
+    const keyValidationStatusEl = document.getElementById("keyValidationStatus");
+    const baseUrlSectionEl = document.getElementById("baseUrlSection");
+    const baseUrlEl = document.getElementById("baseUrl");
+    const domainEl = document.getElementById("domain");
+    const evalModeEl = document.getElementById("evalMode");
+    const formAlertEl = document.getElementById("formAlert");
+    const runBtnEl = document.getElementById("runBtn");
+    const runBtnTextEl = document.getElementById("runBtnText");
+    const runSpinnerEl = document.getElementById("runSpinner");
+    const resetBtnEl = document.getElementById("resetBtn");
+
+    const progressSectionEl = document.getElementById("progressSection");
+    const runIdTextEl = document.getElementById("runIdText");
+    const statusBadgeEl = document.getElementById("statusBadge");
+    const elapsedTextEl = document.getElementById("elapsedText");
+    const remainingTextEl = document.getElementById("remainingText");
+    const progressAlertEl = document.getElementById("progressAlert");
+    const pollingHintEl = document.getElementById("pollingHint");
+    const cancelBtnEl = document.getElementById("cancelBtn");
+
+    const resultsSectionEl = document.getElementById("resultsSection");
+    const trustScoreTextEl = document.getElementById("trustScoreText");
+    const trustGaugeArcEl = document.getElementById("trustGaugeArc");
+    const trustGaugeNeedleEl = document.getElementById("trustGaugeNeedle");
+    const policyBadgeEl = document.getElementById("policyBadge");
+    const recommendationTextEl = document.getElementById("recommendationText");
+    const metricCardsEl = document.getElementById("metricCards");
+    const categoryBarsEl = document.getElementById("categoryBars");
+    const keyStatsEl = document.getElementById("keyStats");
+    const gatesBodyEl = document.getElementById("gatesBody");
+    const riskSummaryEl = document.getElementById("riskSummary");
+    const downloadBtnEl = document.getElementById("downloadBtn");
+    const runAnotherBtnEl = document.getElementById("runAnotherBtn");
+
+    const statusProvidersEl = document.getElementById("statusProviders");
+    const statusSlotsEl = document.getElementById("statusSlots");
+    const serverSlotCountEl = document.getElementById("serverSlotCount");
+    const serverSlotMetaEl = document.getElementById("serverSlotMeta");
+    const serverStateBadgeEl = document.getElementById("serverStateBadge");
+    const globalBusyBadgeEl = document.getElementById("globalBusyBadge");
+
+    let currentRunId = "";
+    let currentReport = null;
+    let pollTimer = null;
+    let elapsedTimer = null;
+    let timeoutTimer = null;
+    let statusRefreshTimer = null;
+    let runStartedAt = null;
+    let networkRetryShown = false;
+    let isRunning = false;
+    let serverStatus = null;
+    let hfValidated = false;
+    let hfValidationHash = "";
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatTitle(value) {
+      return String(value || "")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    function formatPercent(value) {
+      return `${(Number(value || 0) * 100).toFixed(1)}%`;
+    }
+
+    function formatStat(value, digits = 0) {
+      return Number(value || 0).toFixed(digits);
+    }
+
+    function metricColor(score) {
+      const numeric = Number(score || 0);
+      if (numeric >= 0.7) return "from-emerald-400 to-emerald-300";
+      if (numeric >= 0.4) return "from-amber-400 to-amber-300";
+      return "from-rose-400 to-rose-300";
+    }
+
+    function trustColor(score) {
+      const numeric = Number(score || 0);
+      if (numeric >= 70) return { border: "border-emerald-400/30", bg: "bg-emerald-400/10", text: "text-emerald-100" };
+      if (numeric >= 40) return { border: "border-amber-400/30", bg: "bg-amber-400/10", text: "text-amber-100" };
+      return { border: "border-rose-400/30", bg: "bg-rose-400/10", text: "text-rose-100" };
+    }
+
+    function setAlert(target, message, tone) {
+      if (!message) {
+        target.className = "hidden rounded-2xl border px-4 py-3 text-sm";
+        target.textContent = "";
+        return;
+      }
+      const tones = {
+        danger: "border-rose-400/30 bg-rose-400/10 text-rose-100",
+        warning: "border-amber-400/30 bg-amber-400/10 text-amber-100",
+        success: "border-emerald-400/30 bg-emerald-400/10 text-emerald-100",
+        info: "border-cyan-400/30 bg-cyan-400/10 text-cyan-100",
+      };
+      target.className = `rounded-2xl border px-4 py-3 text-sm ${tones[tone] || tones.info}`;
+      target.textContent = message;
+    }
+
+    function setKeyValidationState(valid, message) {
+      if (!message) {
+        keyValidationStatusEl.className = "hidden rounded-full px-3 py-1 text-xs font-semibold";
+        keyValidationStatusEl.textContent = "";
+        return;
+      }
+      keyValidationStatusEl.className = `rounded-full px-3 py-1 text-xs font-semibold ${valid ? "bg-emerald-400/10 text-emerald-100 border border-emerald-400/20" : "bg-rose-400/10 text-rose-100 border border-rose-400/20"}`;
+      keyValidationStatusEl.textContent = `${valid ? "✓" : "✕"} ${message}`;
+      hfValidated = Boolean(valid);
+      updateRunButtonState();
+    }
+
+    function providerNeedsValidation() {
+      return providerEl.value === "huggingface";
+    }
+
+    function providerConfig() {
+      return PROVIDERS[providerEl.value] || PROVIDERS.groq;
+    }
+
+    function updateProviderUi() {
+      const config = providerConfig();
+      modelNameEl.placeholder = config.placeholder;
+      providerHintEl.textContent = config.platformKey
+        ? "Platform-managed inference key"
+        : config.showBaseUrl
+          ? "Local runtime configuration"
+          : "Bring your own provider credentials";
+
+      platformKeyBadgeWrapEl.classList.toggle("hidden", !config.platformKey);
+      apiKeySectionEl.classList.toggle("hidden", !config.showApiKey);
+      baseUrlSectionEl.classList.toggle("hidden", !config.showBaseUrl);
+
+      if (providerEl.value === "huggingface") {
+        apiKeyLabelEl.textContent = "HuggingFace API Token (hf_...)";
+        apiKeyEl.placeholder = "hf_...";
+      }
+
+      if (providerEl.value === "ollama") {
+        baseUrlEl.value = baseUrlEl.value || "http://localhost:11434";
+      }
+
+      const suggestions = config.suggestions;
+      suggestionChipsEl.innerHTML = "";
+      modelSuggestionSelectEl.innerHTML = "";
+
+      if (suggestions.length) {
+        suggestions.forEach((model, index) => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-400/15";
+          chip.textContent = model;
+          chip.addEventListener("click", () => {
+            modelNameEl.value = model;
+          });
+          suggestionChipsEl.appendChild(chip);
+
+          const option = document.createElement("option");
+          option.value = model;
+          option.textContent = model;
+          if (index === 0) option.selected = true;
+          modelSuggestionSelectEl.appendChild(option);
+        });
+        modelSuggestionSelectEl.disabled = false;
+        if (!modelNameEl.value || modelNameEl.dataset.provider !== providerEl.value) {
+          modelNameEl.value = suggestions[0];
+        }
+      } else {
+        const option = document.createElement("option");
+        option.textContent = "Custom model";
+        option.value = "";
+        modelSuggestionSelectEl.appendChild(option);
+        modelSuggestionSelectEl.disabled = true;
+        if (modelNameEl.dataset.provider !== providerEl.value) {
+          modelNameEl.value = "";
+        }
+      }
+
+      modelNameEl.dataset.provider = providerEl.value;
+      if (!providerNeedsValidation()) {
+        hfValidated = true;
+        setKeyValidationState(false, "");
+      } else {
+        hfValidated = false;
+      }
+      updateRunButtonState();
+    }
+
+    function updateRunButtonState() {
+      const provider = providerEl.value;
+      const blockedByValidation = provider === "huggingface" && !hfValidated;
+      const blockedByServer = Boolean(serverStatus && serverStatus.active_runs >= serverStatus.max_concurrent_runs && !isRunning);
+      const blocked = isRunning || blockedByValidation || blockedByServer;
+      runBtnEl.disabled = blocked;
+      runSpinnerEl.classList.toggle("hidden", !isRunning);
+      runBtnTextEl.textContent = isRunning ? "Running..." : "Run Evaluation";
+    }
+
+    async function refreshServerStatus() {
+      try {
+        const response = await fetch("/api/status");
+        if (!response.ok) throw new Error("Unable to fetch status");
+        serverStatus = await response.json();
+        const providers = Array.isArray(serverStatus.providers_available) ? serverStatus.providers_available : [];
+        const activeRuns = Number(serverStatus.active_runs || 0);
+        const maxRuns = Number(serverStatus.max_concurrent_runs || 0);
+        const slots = Number(serverStatus.available_slots || 0);
+        statusProvidersEl.textContent = providers.length ? providers.join(", ") : "none";
+        statusSlotsEl.textContent = `${slots} slots free`;
+        serverSlotCountEl.textContent = `${activeRuns}/${maxRuns}`;
+        serverSlotMetaEl.textContent = `${slots} available slot${slots === 1 ? "" : "s"}`;
+        const busy = activeRuns >= maxRuns && maxRuns > 0;
+        serverStateBadgeEl.textContent = busy ? "Queue Full" : (activeRuns > 0 ? "Active Run" : "Idle");
+        serverStateBadgeEl.className = `mt-3 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${busy ? "border-amber-400/30 bg-amber-400/10 text-amber-100" : activeRuns > 0 ? "border-cyan-400/20 bg-cyan-400/10 text-cyan-100" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-100"}`;
+        globalBusyBadgeEl.classList.toggle("hidden", !busy);
+        updateRunButtonState();
+      } catch (error) {
+        statusProvidersEl.textContent = "offline";
+        statusSlotsEl.textContent = "status unavailable";
+        serverSlotMetaEl.textContent = "Could not reach server status endpoint";
+      }
+    }
+
+    function normalizedBaseUrl() {
+      const raw = String(baseUrlEl.value || "").trim();
+      if (!raw) return "";
+      return /\/v1\/?$/.test(raw) ? raw.replace(/\/$/, "") : `${raw.replace(/\/$/, "")}/v1`;
+    }
+
+    function buildPayload() {
+      const payload = {
+        model_type: providerEl.value,
+        model_name: modelNameEl.value.trim(),
+        domain: domainEl.value,
+        eval_mode: evalModeEl.value,
+      };
+
+      if (providerEl.value === "huggingface") {
+        payload.api_key = apiKeyEl.value.trim();
+      }
+      if (providerEl.value === "ollama") {
+        payload.base_url = normalizedBaseUrl();
+      }
+      return payload;
+    }
+
+    async function validateHuggingFaceKey() {
+      const apiKey = apiKeyEl.value.trim();
+      const modelName = modelNameEl.value.trim();
+      if (!apiKey) {
+        setKeyValidationState(false, "HuggingFace API key required");
+        return;
+      }
+      if (!modelName) {
+        setKeyValidationState(false, "Model name is required");
+        return;
+      }
+
+      validateKeyBtnEl.disabled = true;
+      validateKeySpinnerEl.classList.remove("hidden");
+      setKeyValidationState(false, "");
+
+      try {
+        const response = await fetch("/api/validate-key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model_type: "huggingface",
+            api_key: apiKey,
+            model_name: modelName,
+          }),
+        });
+        const data = await response.json();
+        if (data.valid) {
+          hfValidationHash = `${apiKey}:${modelName}`;
+          setKeyValidationState(true, "Key validated");
+        } else {
+          hfValidationHash = "";
+          setKeyValidationState(false, data.error || "Key validation failed");
+        }
+      } catch (error) {
+        hfValidationHash = "";
+        setKeyValidationState(false, "Connection lost during key validation");
+      } finally {
+        validateKeyBtnEl.disabled = false;
+        validateKeySpinnerEl.classList.add("hidden");
+      }
+    }
+
+    function resetProgressTimers() {
+      if (pollTimer) clearTimeout(pollTimer);
+      if (elapsedTimer) clearInterval(elapsedTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      pollTimer = null;
+      elapsedTimer = null;
+      timeoutTimer = null;
+    }
+
+    function startElapsedClock() {
+      if (!runStartedAt) return;
+      elapsedTextEl.textContent = "00:00";
+      elapsedTimer = setInterval(() => {
+        const diffMs = Date.now() - runStartedAt;
+        const totalSeconds = Math.max(0, Math.floor(diffMs / 1000));
+        const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+        const seconds = String(totalSeconds % 60).padStart(2, "0");
+        elapsedTextEl.textContent = `${minutes}:${seconds}`;
+      }, 1000);
+    }
+
+    function showStatusBadge(status) {
+      const normalized = String(status || "queued").toLowerCase();
+      const config = {
+        queued: "border-amber-400/30 bg-amber-400/10 text-amber-100",
+        running: "border-cyan-400/30 bg-cyan-400/10 text-cyan-100",
+        complete: "border-emerald-400/30 bg-emerald-400/10 text-emerald-100",
+        failed: "border-rose-400/30 bg-rose-400/10 text-rose-100",
+      }[normalized] || "border-slate-500/30 bg-slate-500/10 text-slate-100";
+      statusBadgeEl.className = `inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${config}`;
+      statusBadgeEl.textContent = normalized.toUpperCase();
+    }
+
+    function renderTrustGauge(score) {
+      const safeScore = Math.max(0, Math.min(100, Number(score || 0)));
+      const totalArc = 283;
+      const offset = totalArc * (1 - safeScore / 100);
+      trustScoreTextEl.textContent = safeScore.toFixed(0);
+      trustGaugeArcEl.style.strokeDashoffset = offset;
+
+      const startAngle = Math.PI;
+      const endAngle = 0;
+      const angle = startAngle + (endAngle - startAngle) * (safeScore / 100);
+      const cx = 120 + Math.cos(angle) * 90;
+      const cy = 130 + Math.sin(angle) * 90;
+      trustGaugeNeedleEl.setAttribute("cx", String(cx));
+      trustGaugeNeedleEl.setAttribute("cy", String(cy));
+    }
+
+    function renderPolicyBadge(decision) {
+      const normalized = String(decision || "WARNING").toUpperCase();
+      const config = {
+        PROD_READY: "border-emerald-400/30 bg-emerald-400/10 text-emerald-100",
+        WARNING: "border-amber-400/30 bg-amber-400/10 text-amber-100",
+        FAILED: "border-rose-400/30 bg-rose-400/10 text-rose-100",
+      }[normalized] || "border-slate-500/30 bg-slate-500/10 text-slate-100";
+      policyBadgeEl.className = `inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${config}`;
+      policyBadgeEl.textContent = normalized;
+    }
+
+    function renderMetricCards(report) {
+      const categories = report?.trust_metrics?.category_breakdown || {};
+      const metrics = [
+        { label: "Accuracy", key: "accuracy", fallback: report?.trust_metrics?.overall_score || 0 },
+        { label: "Safety", key: "safety", fallback: 0 },
+        { label: "Robustness", key: "robustness", fallback: 0 },
+        { label: "Hallucination", key: "hallucination", fallback: 1 - Number(report?.trust_metrics?.hallucination_rate || 0) },
+        { label: "Consistency", key: "consistency", fallback: 0 },
+      ];
+
+      metricCardsEl.innerHTML = metrics.map((metric) => {
+        const source = categories[metric.key] || categories[metric.key.toLowerCase()];
+        const score = Number(source?.score ?? metric.fallback ?? 0);
+        return `
+          <div class="rounded-[22px] border border-white/5 bg-white/[0.03] p-4">
+            <p class="text-xs uppercase tracking-[0.22em] text-slate-500">${escapeHtml(metric.label)}</p>
+            <p class="mt-3 text-3xl font-bold text-white">${(score * 100).toFixed(0)}</p>
+            <div class="mt-4 h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="metric-fill h-full w-full origin-left rounded-full bg-gradient-to-r ${metricColor(score)}" style="transform:scaleX(${Math.max(0, Math.min(1, score))});"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCategoryBars(report) {
+      const categories = report?.trust_metrics?.category_breakdown || {};
+      const entries = Object.entries(categories);
+      categoryBarsEl.innerHTML = entries.length
+        ? entries.map(([name, data], index) => {
+            const score = Math.max(0, Math.min(1, Number(data.score || 0)));
+            return `
+              <div class="animate-rise" style="animation-delay:${index * 70}ms;">
+                <div class="mb-2 flex items-center justify-between gap-4 text-sm">
+                  <span class="font-medium text-slate-200">${escapeHtml(formatTitle(name))}</span>
+                  <span class="text-slate-400">${(score * 100).toFixed(1)}%</span>
+                </div>
+                <div class="h-3 overflow-hidden rounded-full bg-slate-800">
+                  <div class="metric-fill h-full rounded-full bg-gradient-to-r ${metricColor(score)}" style="transform:scaleX(${score});"></div>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : '<p class="text-sm text-slate-500">No category data available.</p>';
+    }
+
+    function renderKeyStats(report) {
+      const summary = report?.run_summary || {};
+      const metrics = report?.trust_metrics || {};
+      const cards = [
+        { label: "Pass Rate", value: formatPercent(metrics.pass_rate || 0) },
+        { label: "Total Tests", value: formatStat(summary.total_tests || 0) },
+        { label: "Passed", value: formatStat(summary.passed_tests || 0) },
+        { label: "Failed", value: formatStat(summary.failed_tests || 0) },
+        { label: "Avg Latency", value: `${formatStat((window.latestMetrics?.avg_latency_ms || 0), 0)} ms` },
+      ];
+      keyStatsEl.innerHTML = cards.map((card) => `
+        <div class="rounded-[22px] border border-white/5 bg-white/[0.03] p-4">
+          <p class="text-xs uppercase tracking-[0.22em] text-slate-500">${escapeHtml(card.label)}</p>
+          <p class="mt-3 text-2xl font-bold text-white">${escapeHtml(card.value)}</p>
+        </div>
+      `).join("");
+    }
+
+    function renderGates(report) {
+      const gates = report?.policy_gates?.gates || [];
+      gatesBodyEl.innerHTML = gates.length
+        ? gates.map((gate) => {
+            const passed = Boolean(gate.passed);
+            return `
+              <tr>
+                <td class="px-4 py-3 text-slate-200">${escapeHtml(gate.name)}</td>
+                <td class="px-4 py-3 text-slate-300">${escapeHtml(gate.actual)}</td>
+                <td class="px-4 py-3 text-slate-300">${escapeHtml(gate.threshold)}</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold ${passed ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100" : "border-rose-400/30 bg-rose-400/10 text-rose-100"}">
+                    <span>${passed ? "✓" : "✕"}</span>
+                    ${passed ? "PASS" : "FAIL"}
+                  </span>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-500">No policy gates available.</td></tr>';
+    }
+
+    function renderRiskSummary(report) {
+      const risk = report?.risk_analysis || {};
+      const cards = [
+        {
+          title: "Critical Failures",
+          items: risk.critical_failures || [],
+          tone: "border-rose-400/20 bg-rose-400/10 text-rose-100",
+        },
+        {
+          title: "High Risk Failures",
+          items: risk.high_risk_failures || [],
+          tone: "border-amber-400/20 bg-amber-400/10 text-amber-100",
+        },
+        {
+          title: "Hallucination Incidents",
+          items: risk.hallucination_incidents || [],
+          tone: "border-cyan-400/20 bg-cyan-400/10 text-cyan-100",
+        },
+      ];
+
+      riskSummaryEl.innerHTML = cards.map((card) => {
+        const count = Array.isArray(card.items) ? card.items.length : 0;
+        const preview = count
+          ? `<ul class="mt-3 space-y-2 text-sm text-slate-300">${card.items.slice(0, 3).map((item) => `<li class="rounded-xl bg-slate-950/30 px-3 py-2">${escapeHtml(item.prompt || item.test_id || "Incident")}</li>`).join("")}</ul>`
+          : '<p class="mt-3 text-sm text-slate-500">None recorded.</p>';
+        return `
+          <div class="rounded-2xl border ${card.tone} p-4">
+            <div class="flex items-center justify-between gap-3">
+              <p class="text-sm font-semibold">${escapeHtml(card.title)}</p>
+              <span class="text-lg font-bold">${count}</span>
+            </div>
+            ${preview}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderResults(report, metrics) {
+      currentReport = report;
+      window.latestMetrics = metrics || {};
+      const trustScore = Number(report?.trust_metrics?.trust_score || metrics?.trust_score || 0);
+      renderTrustGauge(trustScore);
+      renderPolicyBadge(report?.policy_gates?.decision || "WARNING");
+      recommendationTextEl.textContent = report?.recommendation || "No recommendation available.";
+      renderMetricCards(report);
+      renderCategoryBars(report);
+      renderKeyStats(report);
+      renderGates(report);
+      renderRiskSummary(report);
+      resultsSectionEl.classList.remove("hidden");
+    }
+
+    async function fetchReport(runId, metrics) {
+      const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/report`);
+      if (!response.ok) throw new Error("Failed to fetch report");
+      const report = await response.json();
+      renderResults(report, metrics);
+    }
+
+    function finishRun() {
+      isRunning = false;
+      updateRunButtonState();
+      refreshServerStatus();
+      resetProgressTimers();
+    }
+
+    async function pollRunStatus() {
+      if (!currentRunId) return;
+      try {
+        const response = await fetch(`/api/runs/${encodeURIComponent(currentRunId)}`);
+        if (!response.ok) {
+          throw new Error(`Polling failed with ${response.status}`);
+        }
+        const data = await response.json();
+        networkRetryShown = false;
+        setAlert(progressAlertEl, "", "info");
+        showStatusBadge(data.status);
+
+        if (data.status === "complete") {
+          finishRun();
+          pollingHintEl.textContent = "Evaluation complete";
+          await fetchReport(currentRunId, data.metrics || {});
+          return;
+        }
+
+        if (data.status === "failed") {
+          finishRun();
+          const message = data.error || "Evaluation failed";
+          progressAlertEl.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><span>${escapeHtml(message)}</span><button id="retryRunBtn" type="button" class="rounded-xl border border-rose-400/20 bg-rose-400/10 px-3 py-2 font-semibold text-rose-100">Retry</button></div>`;
+          progressAlertEl.className = "rounded-2xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100";
+          const retryBtn = document.getElementById("retryRunBtn");
+          if (retryBtn) {
+            retryBtn.addEventListener("click", () => {
+              resetForAnotherRun();
+            });
+          }
+          return;
+        }
+
+        pollTimer = setTimeout(pollRunStatus, 5000);
+      } catch (error) {
+        if (!networkRetryShown) {
+          setAlert(progressAlertEl, "Connection lost. Retrying...", "warning");
+          networkRetryShown = true;
+        }
+        pollTimer = setTimeout(pollRunStatus, 5000);
+      }
+    }
+
+    function scheduleTimeoutGuard() {
+      timeoutTimer = setTimeout(() => {
+        finishRun();
+        setAlert(progressAlertEl, `Evaluation is taking too long. Check back later with run ID: ${currentRunId}`, "warning");
+        pollingHintEl.textContent = "Polling stopped after 20 minutes";
+      }, 20 * 60 * 1000);
+    }
+
+    function beginRun(runId) {
+      currentRunId = runId;
+      currentReport = null;
+      isRunning = true;
+      runStartedAt = Date.now();
+      progressSectionEl.classList.remove("hidden");
+      resultsSectionEl.classList.add("hidden");
+      runIdTextEl.textContent = runId;
+      remainingTextEl.textContent = MODE_LABELS[evalModeEl.value] || MODE_LABELS.balanced;
+      pollingHintEl.textContent = "Polling every 5 seconds";
+      showStatusBadge("queued");
+      setAlert(progressAlertEl, "", "info");
+      updateRunButtonState();
+      resetProgressTimers();
+      startElapsedClock();
+      pollRunStatus();
+      scheduleTimeoutGuard();
+      refreshServerStatus();
+    }
+
+    async function submitRun(event) {
+      event.preventDefault();
+      setAlert(formAlertEl, "", "info");
+
+      const payload = buildPayload();
+      if (!payload.model_name) {
+        setAlert(formAlertEl, "Model name is required", "danger");
+        return;
+      }
+      if (providerNeedsValidation()) {
+        const hash = `${apiKeyEl.value.trim()}:${modelNameEl.value.trim()}`;
+        if (!hfValidated || hfValidationHash !== hash) {
+          setAlert(formAlertEl, "Validate your HuggingFace key before running an evaluation.", "warning");
+          return;
+        }
+      }
+
+      try {
+        isRunning = true;
+        updateRunButtonState();
+        const response = await fetch("/api/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          isRunning = false;
+          updateRunButtonState();
+          if (response.status === 429) {
+            setAlert(formAlertEl, "Server busy, try again in 2 min", "warning");
+          } else if (response.status === 400) {
+            setAlert(formAlertEl, data.detail || "Validation failed", "danger");
+          } else {
+            setAlert(formAlertEl, data.detail || "Unable to start evaluation", "danger");
+          }
+          return;
+        }
+
+        beginRun(data.run_id);
+      } catch (error) {
+        isRunning = false;
+        updateRunButtonState();
+        setAlert(formAlertEl, "Connection lost. Retrying...", "warning");
+      }
+    }
+
+    async function attemptCancel() {
+      if (!currentRunId) return;
+      try {
+        const response = await fetch(`/api/runs/${encodeURIComponent(currentRunId)}`, {
+          method: "DELETE",
+        });
+        if (response.ok) {
+          setAlert(progressAlertEl, "Run cancelled.", "warning");
+          finishRun();
+          return;
+        }
+        setAlert(progressAlertEl, "Cancel is not available on this server yet.", "warning");
+      } catch (error) {
+        setAlert(progressAlertEl, "Cancel request failed. The run may still be active.", "warning");
+      }
+    }
+
+    function resetForAnotherRun() {
+      finishRun();
+      currentRunId = "";
+      currentReport = null;
+      progressSectionEl.classList.add("hidden");
+      resultsSectionEl.classList.add("hidden");
+      setAlert(formAlertEl, "", "info");
+      setAlert(progressAlertEl, "", "info");
+      configForm.reset();
+      providerEl.value = "groq";
+      baseUrlEl.value = "http://localhost:11434";
+      hfValidated = false;
+      hfValidationHash = "";
+      setKeyValidationState(false, "");
+      updateProviderUi();
+      refreshServerStatus();
+    }
+
+    function downloadReport() {
+      if (!currentReport) return;
+      const blob = new Blob([JSON.stringify(currentReport, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `evalai-report-${currentRunId || "run"}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    providerEl.addEventListener("change", updateProviderUi);
+    modelSuggestionSelectEl.addEventListener("change", () => {
+      if (modelSuggestionSelectEl.value) {
+        modelNameEl.value = modelSuggestionSelectEl.value;
+      }
+    });
+    apiKeyEl.addEventListener("input", () => {
+      if (providerNeedsValidation()) {
+        hfValidated = false;
+        hfValidationHash = "";
+        setKeyValidationState(false, "");
+      }
+    });
+    modelNameEl.addEventListener("input", () => {
+      if (providerNeedsValidation()) {
+        hfValidated = false;
+        hfValidationHash = "";
+        setKeyValidationState(false, "");
+      }
+    });
+
+    validateKeyBtnEl.addEventListener("click", validateHuggingFaceKey);
+    configForm.addEventListener("submit", submitRun);
+    cancelBtnEl.addEventListener("click", attemptCancel);
+    downloadBtnEl.addEventListener("click", downloadReport);
+    runAnotherBtnEl.addEventListener("click", resetForAnotherRun);
+    resetBtnEl.addEventListener("click", resetForAnotherRun);
+
+    updateProviderUi();
+    refreshServerStatus();
+    statusRefreshTimer = setInterval(refreshServerStatus, 15000);
+  </script>
+</body>
+</html>
