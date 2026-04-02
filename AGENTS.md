@@ -60,6 +60,129 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - Always add org_id scoping to any new database query (for multi-tenancy)
 - Never put business logic in main.py — it is an orchestrator only
 
+## Phase 3 Context
+
+### Current Repo Baseline
+- The live backend entrypoint is `api/main.py`.
+- The CLI-style orchestration entrypoint is `app/main.py`.
+- Core evaluation logic already exists under `app/`:
+  - `app/adapters/` for provider adapters
+  - `app/evaluator/` for heuristic, LLM-judge, and embedding-backed evaluation
+  - `app/testgen/` for adaptive and AI-generated suites
+  - `app/policy/`, `app/regression/`, and `app/drift/` for governance and monitoring
+  - `app/comparison/` for leaderboard/comparison reporting
+- Persistence is still primarily JSON-backed:
+  - `storage/runs.json`
+  - `storage/policy_decisions.json`
+  - `storage/regressions.json`
+  - `storage/drift_reports.json`
+  - `storage/suites.json`
+- The current UI is a static single-page app at `frontend/index.html`.
+- Deployment is Railway-oriented today.
+
+### What Phase 1 And Phase 2 Already Delivered
+- Canonical Pydantic schemas in `app/core/schemas.py`.
+- Real model adapters with retry logic and environment-key loading.
+- AI test generation and suite reuse/locking.
+- LLM-as-judge evaluation with fallback behavior.
+- Metrics aggregation and trust scoring.
+- Policy decisions, compliance JSON reports, regression, and drift.
+- FastAPI endpoints for run submission, polling, leaderboard, and report retrieval.
+
+### What Phase 3 Final Must Add
+- Next.js 14 dashboard replacing the static frontend.
+- Clerk-backed authentication and tenant isolation.
+- PostgreSQL plus Alembic plus pgvector as the primary data layer.
+- Redis plus Celery plus progress streaming for long-running evaluations.
+- Adversarial intelligence modules.
+- Behavioral fingerprinting, CoT tracing, persona testing, and model diffing.
+- PDF reporting, CLI automation, scheduled monitoring, fairness testing, billing, and production deployment scaffolding.
+
+## Architecture Overview
+
+### Current Directory Map
+- `api/`
+  - FastAPI service, request validation, current background-run orchestration, static frontend serving.
+- `app/`
+  - `adapters/`: provider integrations
+  - `comparison/`: leaderboard and cross-model summaries
+  - `core/`: canonical schemas, logging, settings helpers
+  - `drift/`: statistical drift detection
+  - `evaluator/`: judges, heuristics, registry routing
+  - `metrics/`: aggregate metrics and trust score logic
+  - `policy/`: rulesets, policy decisions, compliance JSON reports
+  - `regression/`: baseline tagging and delta reporting
+  - `registry/`: JSON-backed model/run persistence helpers
+  - `testgen/`: adaptive generators, AI suite generation, suite storage
+- `frontend/`
+  - Current static Tailwind + vanilla JS UI that Phase 3 will replace with a Next.js app in the same repo.
+- `storage/`
+  - Runtime JSON artifacts and generated reports.
+- `reports/`
+  - Sample report outputs.
+- `storage_migrations/`
+  - Backups from one-off storage repair work.
+
+### Planned Phase 3 Expansion Areas
+- `app/database.py`
+- `app/models/db_models.py`
+- `app/repositories/`
+- `app/tasks/`
+- `app/adversarial/`
+- `app/behavioral/`
+- `app/fairness/`
+- `cli/`
+- `alembic/`
+- `k8s/`
+- `tests/`
+
+## How To Read `PHASE_3_IMPLEMENTATION_GUIDE.md`
+- Read the guide from top to bottom once before claiming any task.
+- Treat the guide's task order as dependency order. Do not skip ahead because a later task "looks easy".
+- Each task block contains:
+  - `Why`
+  - `Files`
+  - `Steps`
+  - `Verification`
+  - `Commit`
+- One task means one deliverable focus. If a task naturally branches into a second concern, stop and create or request a new task instead of widening scope.
+- If the guide references a future file, create it in that task and nowhere earlier.
+- The guide is the source of truth for task definition. This file is the source of truth for repo memory and coordination state.
+
+## State And Progress Tracking
+
+### Source Of Truth
+- Task definitions and order: `PHASE_3_IMPLEMENTATION_GUIDE.md`
+- Repo rules and historical memory: `AGENTS.md`
+- Agent operating contract: `CLAUDE.md`
+
+### Collision Avoidance Rules
+- Claim exactly one Phase 3 task at a time unless the user explicitly authorizes parallel agents.
+- Before editing code, append a claim in the ledger below.
+- If another active claim touches the same file path, do not proceed until the conflict is resolved.
+- Never delete or rewrite another agent's ledger or historical log entry.
+- When a task finishes, append a completion entry in `## Log` and update the active claim to `COMPLETE` or append a release note.
+
+### Required Claim Template
+- `task_id`: the exact Phase 3 task id, for example `P3-017`
+- `owner`: agent name or session label
+- `status`: `CLAIMED`, `IN_PROGRESS`, `BLOCKED`, or `COMPLETE`
+- `started_at`: UTC timestamp
+- `files`: exact files expected to change
+- `blocker`: short blocker note or `none`
+- `notes`: short scope note
+
+## Phase 3 Live Ledger
+
+### Active Claims
+- No active Phase 3 claims recorded yet.
+- `task_id`: `P3-001` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T11:15:57Z` | `files`: `AGENTS.md`, `app/core/settings.py`, `.env.example`, `tests/unit/test_settings.py`, `requirements.txt` | `blocker`: `none` | `notes`: `Replaced the broken settings stub with a typed Phase 3 settings contract, added task-scoped tests, and installed pytest for guide-level verification.`
+
+### How To Use This Ledger
+- Append new claim bullets under `### Active Claims`.
+- Do not remove an old claim; mark it `COMPLETE` or `BLOCKED` and append a new claim if work resumes later.
+- Use `## Log` for the narrative record of what was actually changed and verified.
+
 ## Log
 
 ### 2026-02-19
@@ -2017,3 +2140,78 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
   - `api/main.py`
 - Rationale:
   - per task instruction, preserve user-facing evaluated model selections and change only judge/generator/default helper references.
+
+### 2026-04-02
+
+**P3-001 expand Phase 3 settings contract**
+- Updated `app/core/settings.py`:
+  - removed the broken `pydantic.BaseSettings` usage that no longer works with `pydantic` v2
+  - added a typed Phase 3 settings contract for:
+    - database
+    - Redis
+    - Celery
+    - Clerk
+    - Stripe
+    - Railway
+    - pgvector
+    - monitoring
+    - WebSocket
+  - preserved existing Phase 2 provider env vars and defaults:
+    - `OPENAI_API_KEY`
+    - `ANTHROPIC_API_KEY`
+    - `GROQ_API_KEY`
+    - `GEMINI_API_KEY`
+    - `HUGGINGFACE_API_KEY`
+    - `MODEL_CALL_CONCURRENCY`
+    - `GEMINI_EMBEDDING_MODELS`
+  - added validation so Phase 3 secrets and URLs are only mandatory when the related feature is enabled
+  - added `get_settings()` plus cached module-level `settings`
+- Updated `.env.example`:
+  - documented every new Phase 3 environment variable with explicit placeholder values and activation comments
+- Added `tests/unit/test_settings.py`:
+  - covers defaults
+  - covers Phase 2 env preservation
+  - covers Phase 3 parsing
+  - covers validation messages for missing required values
+- Updated `requirements.txt`:
+  - added `pytest>=8.0.0` so the task's required verification command can run in the project venv
+- Verification:
+  - `.venv/bin/python -m unittest tests.unit.test_settings -v` -> passed
+  - `.venv/bin/python -m pytest tests/unit/test_settings.py -q` -> `5 passed`
+  - `.venv/bin/python -m compileall app/core/settings.py` -> passed
+
+## Phase 2 Baseline
+
+### Baseline Smoke Test Suite
+
+**Command to run:**
+```
+python -m pytest tests/integration/test_phase2_baseline_smoke.py -q
+```
+
+**Expected output pattern:**
+```
+5 passed
+```
+
+No network access is required. All external provider calls are stubbed via `unittest.mock`.
+
+**Established:** 2026-04-02
+
+**Tests covered:**
+1. `test_health_endpoint_returns_200` — GET /health returns 200 and `{"status": "ok"}`
+2. `test_run_endpoint_accepts_valid_config` — POST /api/evaluate with valid groq config returns run_id and status=queued
+3. `test_evaluation_runner_returns_required_keys` — run_evaluation() called directly with fake adapter returns run_id, trust_score, pass_rate, policy_decision
+4. `test_json_storage_writes_are_isolated` — storage writes go to tmp_path fixture, not real storage/
+5. `test_leaderboard_endpoint_returns_list` — GET /api/leaderboard returns 200 with a dict or list
+
+**Invariant:** These 5 tests must continue passing after every Phase 3 task. If any fail, treat it as a stop-the-line regression.
+
+### Phase 3 Task Completion Log (P3-001 through P3-006)
+
+- **P3-001** (COMPLETE): Expanded `app/core/settings.py` with typed Phase 3 settings groups (database, redis, celery, clerk, stripe, railway, pgvector, monitoring, websocket). Updated `.env.example`. Added `tests/unit/test_settings.py`.
+- **P3-002** (COMPLETE): Added Phase 3 dependency pins to `requirements.txt`. All 14 packages importable. Tests in `tests/unit/test_backend_dependencies.py`.
+- **P3-003** (COMPLETE): Extracted `run_evaluation()` to `app/services/evaluation_runner.py`. `api/main.py` now delegates to the service. Tests in `tests/unit/test_evaluation_runner.py`.
+- **P3-004** (COMPLETE): Created versioned router layout under `api/routers/`. All v1 routes reachable at `/api/v1/`. Legacy paths preserved. Tests in `tests/integration/api/test_router_mounts.py`.
+- **P3-005** (COMPLETE): Created test harness skeleton: `pytest.ini`, `tests/conftest.py`, fake_adapter, fake_judge, init files for all test subdirectories. Smoke test in `tests/unit/test_harness_smoke.py`.
+- **P3-006** (COMPLETE): Added Phase 2 baseline smoke tests in `tests/integration/test_phase2_baseline_smoke.py`. All 5 tests pass without network access.
