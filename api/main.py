@@ -26,12 +26,18 @@ from app.services.evaluation_runner import (
     run_evaluation,
 )
 from api.config import check_available_providers
+from api.routers import health as health_router
+from api.routers import runs as runs_router
+from api.routers import models as models_router
+from app.core.settings import settings
 
 
 app = FastAPI(title="AI Evaluation API")
+
+_allowed_origins = settings.websocket.allowed_origins or ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -39,6 +45,9 @@ app.add_middleware(
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR), check_dir=False), name="static")
+
+# Mount the health router immediately (no handler dependencies).
+app.include_router(health_router.router)
 
 logger = logging.getLogger(__name__)
 
@@ -503,6 +512,14 @@ def get_leaderboard() -> dict[str, Any]:
     return leaderboard.generate_report()
 
 
-@app.get("/health")
-def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+# ---------------------------------------------------------------------------
+# v1 router aliases — registered after all handler functions are defined so
+# the _register() calls can reference the functions without forward-reference
+# issues.
+# ---------------------------------------------------------------------------
+import sys as _sys
+_this_module = _sys.modules[__name__]
+runs_router._register(_this_module)
+models_router._register(_this_module)
+app.include_router(runs_router.router)
+app.include_router(models_router.router)
