@@ -179,6 +179,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - `task_id`: `P3-001` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T11:15:57Z` | `files`: `AGENTS.md`, `app/core/settings.py`, `.env.example`, `tests/unit/test_settings.py`, `requirements.txt` | `blocker`: `none` | `notes`: `Replaced the broken settings stub with a typed Phase 3 settings contract, added task-scoped tests, and installed pytest for guide-level verification.`
 - `task_id`: `P3-007` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:21:23Z` | `files`: `AGENTS.md`, `app/database.py`, `tests/unit/test_database_config.py` | `blocker`: `none` | `notes`: `Added a lazy async SQLAlchemy engine/session scaffold, declarative base export, FastAPI get_db dependency, and task-scoped unit coverage.`
 - `task_id`: `RUN-AUDIT-2026-04-02` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:53:24Z` | `files`: `AGENTS.md`, `app/regression/regression_engine.py`, `app/comparison/model_comparison.py`, `app/comparison/leaderboard.py`, `app/main.py`, `tests/unit/test_regression_engine.py`, `tests/unit/test_model_comparison.py` | `blocker`: `none` | `notes`: `Audited a real user run, fixed regression-status labeling for inverted metrics, aligned leaderboard/comparison math with canonical aggregate_metrics semantics, and clarified per-model run storage logs.`
+- `task_id`: `P3-008` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T17:52:07Z` | `files`: `AGENTS.md`, `app/models.py`, `app/models/__init__.py`, `app/models/db_models.py`, `tests/unit/test_db_models_core.py` | `blocker`: `none` | `notes`: `Defined root ORM entities for organizations, models, and runs, and moved the old app.models compatibility surface into a package so app.models.db_models can load cleanly.`
 
 ### How To Use This Ledger
 - Append new claim bullets under `### Active Claims`.
@@ -186,6 +187,38 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - Use `## Log` for the narrative record of what was actually changed and verified.
 
 ## Log
+
+### 2026-04-02
+
+**P3-008 core ORM entities**
+- Replaced the legacy `app/models.py` compatibility stub with an `app.models` package so Phase 3 can import `app.models.db_models` without conflicting with the old flat module path.
+- Added `app/models/db_models.py` with SQLAlchemy 2.0 ORM entities for:
+  - `Organization`
+  - `AIModel`
+  - `EvalRun`
+- Model details:
+  - All non-organization tables include `org_id` foreign keys.
+  - Added shared timestamp columns via a mixin (`created_at`, `updated_at`).
+  - `AIModel` stores provider/model metadata (`model_id`, `model_name`, `provider`, `provider_model_id`, `version`, `parameters`, `provider_metadata`).
+  - `EvalRun` mirrors current pipeline run fields (`run_id`, `model_name`, `domain`, `eval_mode`, `metrics`, `completed_at`) and includes persisted run state/error fields (`status`, `error_message`).
+  - Added explicit unique constraints for org external ids/slugs, model identifiers, org-scoped model names, and run ids.
+  - Wired bidirectional relationships across organizations, models, and runs.
+- Added `tests/unit/test_db_models_core.py` covering:
+  - column presence
+  - foreign-key wiring
+  - unique constraints
+  - relationship back-population
+  - JSON default-callable semantics for mutable metadata fields
+- Verification:
+  - `./.venv/bin/python -m pytest tests/unit/test_db_models_core.py -q` -> passed (`3 passed`)
+  - `./.venv/bin/python -m compileall app/models/db_models.py` -> passed
+  - `./.venv/bin/python -m pytest tests/unit -q` -> passed (`40 passed, 5 warnings`)
+  - `./.venv/bin/python -m compileall app/models api app/services/evaluation_runner.py app/main.py` -> passed
+  - Broader API smoke verification remains blocked by a pre-existing FastAPI/httpx hang:
+    - `./.venv/bin/python -m pytest tests/integration/api/test_router_mounts.py -q` did not complete
+    - `./.venv/bin/python -m pytest tests/integration/test_phase2_baseline_smoke.py -q` did not complete
+    - isolated reproduction with `ASGITransport(app=app)` against `/health` times out inside `anyio.to_thread.run_sync` while dispatching sync endpoints
+  - No code was changed to address that unrelated integration issue in this task.
 
 ### 2026-02-19
 
