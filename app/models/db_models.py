@@ -2,6 +2,9 @@
 
 P3-008 establishes the root tenancy, model, and run tables that later
 repositories and queue workers will build on.
+P3-009 extends that foundation with relational suite, test-case, and
+result storage while preserving the canonical Pydantic schemas in
+``app.core.schemas``.
 """
 
 from __future__ import annotations
@@ -10,7 +13,16 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -74,6 +86,14 @@ class Organization(TimestampMixin, Base):
         back_populates="organization",
         cascade="all, delete-orphan",
     )
+    suites: Mapped[list["TestSuite"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    test_cases: Mapped[list["SuiteTestCase"]] = relationship(back_populates="organization")
+    results: Mapped[list["EvalResult"]] = relationship(back_populates="organization")
+
+
 class AIModel(TimestampMixin, Base):
     """Registered model metadata scoped to an organization."""
 
@@ -155,8 +175,166 @@ class EvalRun(TimestampMixin, Base):
 
     organization: Mapped[Organization] = relationship(back_populates="runs")
     model: Mapped[AIModel] = relationship(back_populates="runs")
+    test_suites: Mapped[list["TestSuite"]] = relationship(back_populates="run")
+    results: Mapped[list["EvalResult"]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+    )
+
+
+class TestSuite(TimestampMixin, Base):
+    """Persisted evaluation suite metadata and grouping."""
+
+    __tablename__ = "test_suites"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("eval_runs.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    domain: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    generated_by: Mapped[str] = mapped_column(String(32), nullable=False, default="template")
+    generation_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    is_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    version: Mapped[int] = mapped_column(default=1, nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="suites")
+    run: Mapped[EvalRun | None] = relationship(back_populates="test_suites")
+    test_cases: Mapped[list["SuiteTestCase"]] = relationship(
+        back_populates="suite",
+        cascade="all, delete-orphan",
+    )
+    results: Mapped[list["EvalResult"]] = relationship(back_populates="suite")
+
+
+class SuiteTestCase(TimestampMixin, Base):
+    """Persisted test case rows for reusable suites.
+
+    The ORM class intentionally avoids the bare ``TestCase`` name so the
+    canonical schema class remains singular in ``app.core.schemas``.
+    """
+
+    __tablename__ = "test_cases"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    suite_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("test_suites.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    expected: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(String(50), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False, default="low")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evaluation_criteria: Mapped[list[str]] = mapped_column(
+        JSONVariant,
+        default=list,
+        nullable=False,
+    )
+    generated_by: Mapped[str] = mapped_column(String(32), nullable=False, default="template")
+    generation_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    system_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    domain: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    organization: Mapped[Organization] = relationship(back_populates="test_cases")
+    suite: Mapped[TestSuite] = relationship(back_populates="test_cases")
+    results: Mapped[list["EvalResult"]] = relationship(back_populates="test_case")
+
+
+class EvalResult(TimestampMixin, Base):
+    """Per-test evaluation outcomes linked to a run and suite context."""
+
+    __tablename__ = "eval_results"
+    __table_args__ = (
+        UniqueConstraint("eval_run_id", "test_case_id", name="uq_eval_results_run_test_case"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    eval_run_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("eval_runs.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    suite_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("test_suites.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    test_case_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("test_cases.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    expected: Mapped[str | None] = mapped_column(Text, nullable=True)
+    response_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(String(50), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
+    metric: Mapped[str] = mapped_column(String(50), nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    signals: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    evaluated_by: Mapped[str] = mapped_column(String(32), nullable=False, default="heuristic")
+    judge_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    judge_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    judge_response: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    judge_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    latency_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    organization: Mapped[Organization] = relationship(back_populates="results")
+    run: Mapped[EvalRun] = relationship(back_populates="results")
+    suite: Mapped[TestSuite] = relationship(back_populates="results")
+    test_case: Mapped[SuiteTestCase] = relationship(back_populates="results")
+
 __all__ = [
     "Organization",
     "AIModel",
     "EvalRun",
+    "TestSuite",
+    "SuiteTestCase",
+    "EvalResult",
 ]

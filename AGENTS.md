@@ -180,6 +180,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - `task_id`: `P3-007` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:21:23Z` | `files`: `AGENTS.md`, `app/database.py`, `tests/unit/test_database_config.py` | `blocker`: `none` | `notes`: `Added a lazy async SQLAlchemy engine/session scaffold, declarative base export, FastAPI get_db dependency, and task-scoped unit coverage.`
 - `task_id`: `RUN-AUDIT-2026-04-02` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:53:24Z` | `files`: `AGENTS.md`, `app/regression/regression_engine.py`, `app/comparison/model_comparison.py`, `app/comparison/leaderboard.py`, `app/main.py`, `tests/unit/test_regression_engine.py`, `tests/unit/test_model_comparison.py` | `blocker`: `none` | `notes`: `Audited a real user run, fixed regression-status labeling for inverted metrics, aligned leaderboard/comparison math with canonical aggregate_metrics semantics, and clarified per-model run storage logs.`
 - `task_id`: `P3-008` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T17:52:07Z` | `files`: `AGENTS.md`, `app/models.py`, `app/models/__init__.py`, `app/models/db_models.py`, `tests/unit/test_db_models_core.py` | `blocker`: `none` | `notes`: `Defined root ORM entities for organizations, models, and runs, and moved the old app.models compatibility surface into a package so app.models.db_models can load cleanly.`
+- `task_id`: `P3-009` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T18:41:29Z` | `files`: `AGENTS.md`, `app/models/db_models.py`, `tests/unit/test_db_models_results.py` | `blocker`: `none` | `notes`: `Added the suite, test, and result ORM layer on top of the P3-008 root entities while preserving the canonical schema classes in app.core.schemas.`
 
 ### How To Use This Ledger
 - Append new claim bullets under `### Active Claims`.
@@ -189,6 +190,37 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-02
+
+**P3-009 suite, test-case, and result ORM entities**
+- Extended `app/models/db_models.py` with relational persistence for:
+  - `TestSuite`
+  - `SuiteTestCase`
+  - `EvalResult`
+- Schema details:
+  - Added `org_id` foreign keys to every new non-organization table.
+  - Added suite-to-run linkage via optional `eval_run_id` and run-to-result linkage via required `eval_run_id`.
+  - Preserved current suite/test metadata fields used by the pipeline:
+    - suite `name`, `domain`, `generated_by`, `generation_metadata`, `is_locked`, `version`
+    - test-case `prompt`, `expected`, `category`, `risk_level`, `description`, `evaluation_criteria`, `generated_by`, `generation_metadata`, `system_prompt`, `domain`
+    - result snapshots for `prompt`, `expected`, `response_text`, `category`, `risk_level`, `metric`, `score`, `passed`, `reason`, `signals`, `evaluated_by`, `judge_model`, `judge_prompt`, `judge_response`, `judge_metadata`, `latency_ms`, `error_message`
+  - Added relationship wiring across organizations, runs, suites, test cases, and results.
+  - Added a uniqueness guard for one persisted result per `(eval_run_id, test_case_id)`.
+  - Deliberately named the ORM test entity `SuiteTestCase` instead of `TestCase` to avoid violating the canonical-schema rule that `app.core.schemas.TestCase` remains the only bare `TestCase` class in the codebase.
+- Added `tests/unit/test_db_models_results.py` covering:
+  - column presence
+  - foreign-key constraints and `ondelete` behavior
+  - relationship back-population
+  - callable JSON defaults for suite/test/result metadata fields
+  - result uniqueness constraints
+- Verification:
+  - `./.venv/bin/python -m pytest tests/unit/test_db_models_results.py -q` -> passed (`3 passed`)
+  - `./.venv/bin/python -m compileall app/models/db_models.py` -> passed
+  - `./.venv/bin/python -m pytest tests/unit/test_db_models_core.py -q` -> passed (`3 passed`)
+  - `./.venv/bin/python -m pytest tests/unit -q` -> passed (`43 passed, 5 warnings`)
+  - `./.venv/bin/python -m compileall app/models api app/services/evaluation_runner.py app/main.py` -> passed
+  - Broader API smoke remains blocked by the same pre-existing integration hang seen during `P3-008`:
+    - `timeout 20s ./.venv/bin/python -m pytest tests/integration/api/test_router_mounts.py -q` -> timed out with exit code `124`
+    - no code was changed in this task to address that unrelated FastAPI/httpx `ASGITransport` issue
 
 **P3-008 core ORM entities**
 - Replaced the legacy `app/models.py` compatibility stub with an `app.models` package so Phase 3 can import `app.models.db_models` without conflicting with the old flat module path.
