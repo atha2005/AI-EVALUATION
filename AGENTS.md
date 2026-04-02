@@ -177,6 +177,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ### Active Claims
 - No active Phase 3 claims recorded yet.
 - `task_id`: `P3-001` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T11:15:57Z` | `files`: `AGENTS.md`, `app/core/settings.py`, `.env.example`, `tests/unit/test_settings.py`, `requirements.txt` | `blocker`: `none` | `notes`: `Replaced the broken settings stub with a typed Phase 3 settings contract, added task-scoped tests, and installed pytest for guide-level verification.`
+- `task_id`: `P3-007` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:21:23Z` | `files`: `AGENTS.md`, `app/database.py`, `tests/unit/test_database_config.py` | `blocker`: `none` | `notes`: `Added a lazy async SQLAlchemy engine/session scaffold, declarative base export, FastAPI get_db dependency, and task-scoped unit coverage.`
 
 ### How To Use This Ledger
 - Append new claim bullets under `### Active Claims`.
@@ -2207,7 +2208,7 @@ No network access is required. All external provider calls are stubbed via `unit
 
 **Invariant:** These 5 tests must continue passing after every Phase 3 task. If any fail, treat it as a stop-the-line regression.
 
-### Phase 3 Task Completion Log (P3-001 through P3-006)
+### Phase 3 Task Completion Log (P3-001 through P3-007)
 
 - **P3-001** (COMPLETE): Expanded `app/core/settings.py` with typed Phase 3 settings groups (database, redis, celery, clerk, stripe, railway, pgvector, monitoring, websocket). Updated `.env.example`. Added `tests/unit/test_settings.py`.
 - **P3-002** (COMPLETE): Added Phase 3 dependency pins to `requirements.txt`. All 14 packages importable. Tests in `tests/unit/test_backend_dependencies.py`.
@@ -2215,3 +2216,4 @@ No network access is required. All external provider calls are stubbed via `unit
 - **P3-004** (COMPLETE): Created versioned router layout under `api/routers/`. All v1 routes reachable at `/api/v1/`. Legacy paths preserved. Tests in `tests/integration/api/test_router_mounts.py`.
 - **P3-005** (COMPLETE): Created test harness skeleton: `pytest.ini`, `tests/conftest.py`, fake_adapter, fake_judge, init files for all test subdirectories. Smoke test in `tests/unit/test_harness_smoke.py`.
 - **P3-006** (COMPLETE): Added Phase 2 baseline smoke tests in `tests/integration/test_phase2_baseline_smoke.py`. All 5 tests pass without network access.
+- **P3-007** (COMPLETE): Added `app/database.py` with lazy async engine creation, cached async session factory, declarative ORM base export, `get_db()` dependency, and cache reset/dispose helpers for tests. Added `tests/unit/test_database_config.py`. Verification passed with `.venv/bin/python -m pytest tests/unit/test_database_config.py -q` (`3 passed`) and `.venv/bin/python -m compileall app/database.py`.
