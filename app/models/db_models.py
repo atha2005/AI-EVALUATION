@@ -5,6 +5,8 @@ repositories and queue workers will build on.
 P3-009 extends that foundation with relational suite, test-case, and
 result storage while preserving the canonical Pydantic schemas in
 ``app.core.schemas``.
+P3-010 adds governance-focused persistence for policy decisions,
+baseline tags, and tenant-scoped audit events.
 """
 
 from __future__ import annotations
@@ -92,6 +94,18 @@ class Organization(TimestampMixin, Base):
     )
     test_cases: Mapped[list["SuiteTestCase"]] = relationship(back_populates="organization")
     results: Mapped[list["EvalResult"]] = relationship(back_populates="organization")
+    policy_decisions: Mapped[list["PolicyDecision"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    baselines: Mapped[list["Baseline"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    audit_logs: Mapped[list["AuditLog"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
 
 
 class AIModel(TimestampMixin, Base):
@@ -133,6 +147,9 @@ class AIModel(TimestampMixin, Base):
 
     organization: Mapped[Organization] = relationship(back_populates="models")
     runs: Mapped[list["EvalRun"]] = relationship(back_populates="model")
+    policy_decisions: Mapped[list["PolicyDecision"]] = relationship(back_populates="model")
+    baselines: Mapped[list["Baseline"]] = relationship(back_populates="model")
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="model")
 
 
 class EvalRun(TimestampMixin, Base):
@@ -180,6 +197,12 @@ class EvalRun(TimestampMixin, Base):
         back_populates="run",
         cascade="all, delete-orphan",
     )
+    policy_decisions: Mapped[list["PolicyDecision"]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+    )
+    baselines: Mapped[list["Baseline"]] = relationship(back_populates="run")
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="run")
 
 
 class TestSuite(TimestampMixin, Base):
@@ -330,6 +353,169 @@ class EvalResult(TimestampMixin, Base):
     suite: Mapped[TestSuite] = relationship(back_populates="results")
     test_case: Mapped[SuiteTestCase] = relationship(back_populates="results")
 
+
+class PolicyDecision(TimestampMixin, Base):
+    """Persisted governance decisions for an evaluation run."""
+
+    __tablename__ = "policy_decisions"
+    __table_args__ = (
+        UniqueConstraint("eval_run_id", name="uq_policy_decisions_eval_run_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    eval_run_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("eval_runs.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    model_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("ai_models.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    run_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    ruleset_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    ruleset_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    metrics: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    gate_results: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONVariant,
+        default=list,
+        nullable=False,
+    )
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_utc_now,
+        nullable=False,
+    )
+
+    organization: Mapped[Organization] = relationship(back_populates="policy_decisions")
+    model: Mapped[AIModel] = relationship(back_populates="policy_decisions")
+    run: Mapped[EvalRun] = relationship(back_populates="policy_decisions")
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="policy_decision")
+
+
+class Baseline(TimestampMixin, Base):
+    """Persisted baseline snapshot used by regression checks."""
+
+    __tablename__ = "baselines"
+    __table_args__ = (
+        UniqueConstraint("org_id", "model_id", name="uq_baselines_org_model_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    eval_run_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("eval_runs.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    model_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("ai_models.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    run_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    set_by: Mapped[str] = mapped_column(String(255), nullable=False, default="system")
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    metrics: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    set_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_utc_now,
+        nullable=False,
+    )
+
+    organization: Mapped[Organization] = relationship(back_populates="baselines")
+    model: Mapped[AIModel] = relationship(back_populates="baselines")
+    run: Mapped[EvalRun] = relationship(back_populates="baselines")
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="baseline")
+
+
+class AuditLog(TimestampMixin, Base):
+    """Tenant-scoped audit events for governance and operational actions."""
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("eval_runs.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    model_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("ai_models.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    policy_decision_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("policy_decisions.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    baseline_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("baselines.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    action: Mapped[str] = mapped_column(String(100), nullable=False)
+    actor_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    actor_type: Mapped[str] = mapped_column(String(32), nullable=False, default="system")
+    actor_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    target_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    action_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_utc_now,
+        nullable=False,
+    )
+
+    organization: Mapped[Organization] = relationship(back_populates="audit_logs")
+    run: Mapped[EvalRun | None] = relationship(back_populates="audit_logs")
+    model: Mapped[AIModel | None] = relationship(back_populates="audit_logs")
+    policy_decision: Mapped[PolicyDecision | None] = relationship(back_populates="audit_logs")
+    baseline: Mapped[Baseline | None] = relationship(back_populates="audit_logs")
+
 __all__ = [
     "Organization",
     "AIModel",
@@ -337,4 +523,7 @@ __all__ = [
     "TestSuite",
     "SuiteTestCase",
     "EvalResult",
+    "PolicyDecision",
+    "Baseline",
+    "AuditLog",
 ]

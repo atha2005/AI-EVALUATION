@@ -181,6 +181,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - `task_id`: `RUN-AUDIT-2026-04-02` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:53:24Z` | `files`: `AGENTS.md`, `app/regression/regression_engine.py`, `app/comparison/model_comparison.py`, `app/comparison/leaderboard.py`, `app/main.py`, `tests/unit/test_regression_engine.py`, `tests/unit/test_model_comparison.py` | `blocker`: `none` | `notes`: `Audited a real user run, fixed regression-status labeling for inverted metrics, aligned leaderboard/comparison math with canonical aggregate_metrics semantics, and clarified per-model run storage logs.`
 - `task_id`: `P3-008` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T17:52:07Z` | `files`: `AGENTS.md`, `app/models.py`, `app/models/__init__.py`, `app/models/db_models.py`, `tests/unit/test_db_models_core.py` | `blocker`: `none` | `notes`: `Defined root ORM entities for organizations, models, and runs, and moved the old app.models compatibility surface into a package so app.models.db_models can load cleanly.`
 - `task_id`: `P3-009` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T18:41:29Z` | `files`: `AGENTS.md`, `app/models/db_models.py`, `tests/unit/test_db_models_results.py` | `blocker`: `none` | `notes`: `Added the suite, test, and result ORM layer on top of the P3-008 root entities while preserving the canonical schema classes in app.core.schemas.`
+- `task_id`: `P3-010` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T19:03:15Z` | `files`: `AGENTS.md`, `app/models/db_models.py`, `tests/unit/test_db_models_governance.py` | `blocker`: `none` | `notes`: `Added policy decision, baseline, and audit ORM entities aligned to the existing Phase 2 governance and regression records, plus task-scoped verification.`
 
 ### How To Use This Ledger
 - Append new claim bullets under `### Active Claims`.
@@ -190,6 +191,32 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-02
+
+**P3-010 governance, baseline, and audit ORM entities**
+- Extended `app/models/db_models.py` with relational persistence for:
+  - `PolicyDecision`
+  - `Baseline`
+  - `AuditLog`
+- Schema details:
+  - Added `org_id` foreign keys to every new non-organization table.
+  - Preserved Phase 2 governance snapshots by storing `run_id` and `model_name` directly on policy decisions and baselines alongside ORM foreign keys.
+  - Added `metrics` JSON storage for both policy decisions and baselines so policy and regression logic can persist the same aggregate-metric payloads used by the current JSON-backed pipeline.
+  - Added `gate_results` JSON storage on policy decisions to mirror the current `PolicyDecision` Pydantic model and compliance report inputs.
+  - Added `set_by` and `reason` on baselines to stay compatible with existing baseline-tagging behavior.
+  - Added tenant-scoped audit events with actor metadata, target metadata, optional links to runs/models/policy decisions/baselines, and an `occurred_at` timestamp.
+  - Added relationship wiring from organizations, models, and runs into the new governance tables, plus audit back-links to policy decisions and baselines.
+  - Added uniqueness guards for one policy decision per `eval_run_id` and one baseline per `(org_id, model_id)`.
+- Added `tests/unit/test_db_models_governance.py` covering:
+  - column presence
+  - relationship back-population
+  - foreign-key constraints and `ondelete` behavior
+  - callable JSON defaults
+  - required-field and uniqueness expectations for the governance tables
+- Verification:
+  - `./.venv/bin/python -m pytest tests/unit/test_db_models_governance.py -q` -> passed (`3 passed`)
+  - `./.venv/bin/python -m compileall app/models/db_models.py` -> passed
+  - `./.venv/bin/python -m pytest tests/unit/test_db_models_core.py tests/unit/test_db_models_results.py tests/unit/test_db_models_governance.py -q` -> passed (`9 passed`)
+  - `./.venv/bin/python -m pytest tests/unit -q` -> passed (`46 passed, 5 warnings`)
 
 **P3-009 suite, test-case, and result ORM entities**
 - Extended `app/models/db_models.py` with relational persistence for:
