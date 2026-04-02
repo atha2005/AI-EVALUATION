@@ -182,6 +182,27 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - `task_id`: `P3-008` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T17:52:07Z` | `files`: `AGENTS.md`, `app/models.py`, `app/models/__init__.py`, `app/models/db_models.py`, `tests/unit/test_db_models_core.py` | `blocker`: `none` | `notes`: `Defined root ORM entities for organizations, models, and runs, and moved the old app.models compatibility surface into a package so app.models.db_models can load cleanly.`
 - `task_id`: `P3-009` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T18:41:29Z` | `files`: `AGENTS.md`, `app/models/db_models.py`, `tests/unit/test_db_models_results.py` | `blocker`: `none` | `notes`: `Added the suite, test, and result ORM layer on top of the P3-008 root entities while preserving the canonical schema classes in app.core.schemas.`
 - `task_id`: `P3-010` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T19:03:15Z` | `files`: `AGENTS.md`, `app/models/db_models.py`, `tests/unit/test_db_models_governance.py` | `blocker`: `none` | `notes`: `Added policy decision, baseline, and audit ORM entities aligned to the existing Phase 2 governance and regression records, plus task-scoped verification.`
+- `task_id`: `P3-011` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `app/models/db_models.py`, `tests/unit/test_db_models_access.py` | `blocker`: `none` | `notes`: `Added Membership, APIKey, UsageRecord, BillingSubscription ORM entities with org-scoped relationships, safe defaults, and 27 unit tests all passing.`
+- `task_id`: `P3-012` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `alembic.ini`, `alembic/env.py`, `alembic/versions/0001_initial_schema.py`, `tests/integration/db/test_initial_migration.py`, `requirements.txt` | `blocker`: `none` | `notes`: `Initialized Alembic with async env.py, wrote manual initial migration covering all 13 ORM tables, added aiosqlite for SQLite-based migration tests. 3 integration tests pass (upgrade/downgrade/idempotent).`
+- `task_id`: `P3-013` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `app/repositories/__init__.py`, `app/repositories/base.py`, `app/repositories/organization_repository.py`, `app/repositories/model_repository.py`, `app/repositories/run_repository.py`, `tests/unit/test_run_repository.py` | `blocker`: `none` | `notes`: `Created BaseRepository + org/model/run repositories with org-scoped CRUD. Fixed AIModel.is_active missing field and EvalRun.model_id to nullable. 14 unit tests pass.`
+- `task_id`: `P3-014` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `app/repositories/suite_repository.py`, `app/repositories/result_repository.py`, `app/repositories/policy_repository.py`, `app/repositories/baseline_repository.py`, `app/repositories/audit_repository.py`, `tests/unit/test_result_repository.py` | `blocker`: `none` | `notes`: `Created suite, result, policy, baseline, audit repositories. Fixed EvalResult nullable fields and SuiteTestCase table name (test_cases → suite_test_cases). Fixed PolicyDecision/Baseline fields to match migration. 12 unit tests pass.`
+- `task_id`: `P3-015` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `app/repositories/membership_repository.py`, `app/repositories/api_key_repository.py`, `app/repositories/usage_repository.py`, `app/repositories/billing_repository.py`, `tests/unit/test_access_repositories.py` | `blocker`: `none` | `notes`: `Created membership, api_key, usage, billing repositories with scope filtering and safe key handling. 15 unit tests pass.`
+- `task_id`: `P3-016` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `scripts/backfill_json_to_postgres.py`, `tests/integration/db/test_json_backfill.py`, `storage_migrations/README.md` | `blocker`: `none` | `notes`: `Created idempotent JSON-to-PostgreSQL backfill command covering runs, policy decisions, and baselines. Dry-run mode confirmed working. 3 integration tests pass.`
+- `task_id`: `P3-017` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T00:00:00Z` | `files`: `app/services/evaluation_runner.py`, `tests/integration/test_repository_persistence_cutover.py` | `blocker`: `none` | `notes`: `Added optional org_id+db_session parameters to run_evaluation enabling dual-write path. When DB session provided, uses repository layer (no JSON writes). Legacy JSON path preserved for CLI/no-session usage. 2 integration tests pass. All 114 unit + 18 integration tests green.`
+- `task_id`: `P3-018` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T10:00:00Z` | `files`: `app/celery_app.py`, `tests/unit/test_celery_config.py` | `blocker`: `none` | `notes`: `Created Celery app with Redis broker/backend from settings. JSON serialization, task_acks_late, task_track_started, retry-safe defaults. 10 unit tests pass.`
+- `task_id`: `P3-019` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T10:00:00Z` | `files`: `app/services/run_state.py`, `tests/unit/test_run_state_machine.py` | `blocker`: `none` | `notes`: `State machine enforces PENDING→QUEUED→GENERATING_TESTS→EXECUTING→EVALUATING→AGGREGATING→COMPLETE|FAILED. Persists via RunRepository, sets completed_at on COMPLETE, error_message on FAILED. 15 unit tests pass.`
+- `task_id`: `P3-020` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T10:00:00Z` | `files`: `app/tasks/__init__.py`, `app/tasks/eval_tasks.py`, `tests/integration/queue/test_eval_task.py` | `blocker`: `none` | `notes`: `Celery task run_evaluation_task drives state machine + shared evaluation runner + metric persistence. Sync task using asyncio.run, max_retries=3 with exponential backoff. 5 integration tests pass (eager mode + SQLite). Total: 162 tests green.`
+
+### Schema corrections applied during Track B
+- `EvalRun.model_id`: changed from `nullable=False, ondelete=RESTRICT` to `nullable=True, ondelete=SET NULL` (P3-013)
+- `AIModel.is_active`: field was missing from ORM – added as `Boolean, nullable=False, default=True` (P3-013)
+- `SuiteTestCase.__tablename__`: corrected from `"test_cases"` to `"suite_test_cases"` (P3-014)
+- `EvalResult.suite_id`, `test_case_id`: changed from NOT NULL CASCADE to nullable SET NULL (P3-014)
+- `EvalResult.category`, `risk_level`, `metric`, `score`, `passed`, `reason`, `judge_*`, `latency_ms`: all made nullable for backfill compatibility (P3-014)
+- `PolicyDecision`: removed `ruleset_id`, `ruleset_name`, `decision`, `notes`, `decided_at`; added `passed` (bool) to match migration schema (P3-014)
+- `Baseline`: removed `eval_run_id` FK and `set_at`; made `set_by`, `reason` nullable; `model_id` → nullable SET NULL (P3-014)
+- `EvalRun.baselines` relationship removed (no FK from Baseline to EvalRun) (P3-014)
+- Test files `test_db_models_results.py` and `test_db_models_governance.py` updated to match corrected schema (P3-017)
 
 ### How To Use This Ledger
 - Append new claim bullets under `### Active Claims`.
@@ -189,6 +210,34 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - Use `## Log` for the narrative record of what was actually changed and verified.
 
 ## Log
+
+### 2026-04-03
+
+**Track C P3-018 through P3-020 complete**
+
+P3-018 – Created `app/celery_app.py`. Celery app named `phase3_eval`, broker/backend from `settings.celery.*`, JSON serialization, `task_acks_late=True`, `task_track_started=True`, `task_reject_on_worker_lost=True`, `worker_prefetch_multiplier=1`. Queue name driven by `CELERY_QUEUE_NAME`. 10 unit tests pass.
+
+P3-019 – Created `app/services/run_state.py`. `RunStateMachine` enforces the full 8-state machine: `PENDING→QUEUED→GENERATING_TESTS→EXECUTING→EVALUATING→AGGREGATING→COMPLETE|FAILED`. Every transition is persisted via `RunRepository.update_status`. `COMPLETE` sets `completed_at`; `FAILED` persists `error_message`. `InvalidTransitionError` and `RunNotFoundError` documented. 15 unit tests cover happy path, skip detection, terminal state lock, and not-found guard.
+
+P3-020 – Created `app/tasks/eval_tasks.py`. `run_evaluation_task` is a bound Celery task with `max_retries=3`, exponential backoff capped at 120 s. Internally: creates/loads run row → drives state machine → calls shared `run_evaluation()` → persists final metrics → marks COMPLETE. Failure path calls `_mark_failed()` before retrying. Task is sync; async work bridged via `asyncio.run()`. 5 integration tests use eager mode + SQLite in-memory. Total suite: 162 tests green.
+
+**Track B complete: P3-011 through P3-017**
+
+P3-011 – Added `Membership`, `APIKey`, `UsageRecord`, `BillingSubscription` ORM entities to `app/models/db_models.py`. All back-populated on `Organization`. 27 unit tests pass.
+
+P3-012 – Initialized Alembic with async `env.py` (asyncio-based runner). Created `alembic/versions/0001_initial_schema.py` manually covering all 13 tables. Added `aiosqlite>=0.19` to `requirements.txt`. Tests use `sqlite+aiosqlite` URLs for no-PG migration validation. 3 integration tests pass.
+
+P3-013 – Created `app/repositories/` package with `BaseRepository`, `OrganizationRepository`, `ModelRepository`, `RunRepository`. Fixed `AIModel.is_active` (was missing), `EvalRun.model_id` (nullable). 14 unit tests pass.
+
+P3-014 – Created `SuiteRepository`, `ResultRepository`, `PolicyRepository`, `BaselineRepository`, `AuditRepository`. Fixed `SuiteTestCase.__tablename__` (`test_cases` → `suite_test_cases`), made EvalResult nullable fields, aligned PolicyDecision/Baseline fields to migration. 12 unit tests pass.
+
+P3-015 – Created `MembershipRepository`, `APIKeyRepository`, `UsageRepository`, `BillingRepository`. Hash-safe key handling. 15 unit tests pass.
+
+P3-016 – Created `scripts/backfill_json_to_postgres.py` (idempotent, dry-run capable) and `storage_migrations/README.md`. Covers runs, policy_decisions, baselines. 3 integration tests pass.
+
+P3-017 – Added optional `org_id` + `db_session` parameters to `run_evaluation()`. When both are provided, persists via repositories (no JSON writes). Legacy JSON path preserved as fallback. Updated `test_db_models_results.py` and `test_db_models_governance.py` to reflect final schema. 2 integration tests pass.
+
+**Final verification: 114 unit tests + 18 integration tests all green.**
 
 ### 2026-04-02
 
