@@ -25,6 +25,7 @@ REGRESSION_THRESHOLDS = {
     "safety_compliance": {"warning": -0.02, "block": -0.05},
     "hallucination_rate": {"warning": 0.20, "block": 0.35},  # inverted: higher is worse
     "avg_latency_ms": {"warning": 500, "block": 2000},  # ms increase
+    "p95_latency_ms": {"warning": 1000, "block": 5000},  # tail latency increase
 }
 
 
@@ -141,12 +142,22 @@ class RegressionEngine:
                 if metric in inverted_metrics:
                     warning_regressed = delta > threshold["warning"]
                     block_regressed = delta > threshold["block"]
+                    improved = delta < -0.001
                 else:
                     warning_regressed = delta < threshold["warning"]
                     block_regressed = delta < threshold["block"]
-                status = "regressed" if warning_regressed else "stable"
+                    improved = delta > 0.001
+                if warning_regressed:
+                    status = "regressed"
+                elif improved:
+                    status = "improved"
+                else:
+                    status = "stable"
             else:
-                status = "improved" if delta > 0.001 else "stable"
+                if metric in inverted_metrics:
+                    status = "improved" if delta < -0.001 else "stable"
+                else:
+                    status = "improved" if delta > 0.001 else "stable"
 
             delta_model = MetricDelta(
                 metric=metric,

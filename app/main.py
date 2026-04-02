@@ -314,7 +314,7 @@ async def main():
             }
         )
         
-        logger.info(f"Evaluation run stored: {run_id}")
+        logger.info(f"Evaluation run stored: {run_id} ({model_name})")
         logger.info(f"Summary Metrics for {model_name}:\n{json.dumps(summary_metrics, indent=2)}")
     
     # -----------------------------------------------------

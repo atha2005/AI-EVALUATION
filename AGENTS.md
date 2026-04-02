@@ -178,6 +178,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - No active Phase 3 claims recorded yet.
 - `task_id`: `P3-001` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T11:15:57Z` | `files`: `AGENTS.md`, `app/core/settings.py`, `.env.example`, `tests/unit/test_settings.py`, `requirements.txt` | `blocker`: `none` | `notes`: `Replaced the broken settings stub with a typed Phase 3 settings contract, added task-scoped tests, and installed pytest for guide-level verification.`
 - `task_id`: `P3-007` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:21:23Z` | `files`: `AGENTS.md`, `app/database.py`, `tests/unit/test_database_config.py` | `blocker`: `none` | `notes`: `Added a lazy async SQLAlchemy engine/session scaffold, declarative base export, FastAPI get_db dependency, and task-scoped unit coverage.`
+- `task_id`: `RUN-AUDIT-2026-04-02` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:53:24Z` | `files`: `AGENTS.md`, `app/regression/regression_engine.py`, `app/comparison/model_comparison.py`, `app/comparison/leaderboard.py`, `app/main.py`, `tests/unit/test_regression_engine.py`, `tests/unit/test_model_comparison.py` | `blocker`: `none` | `notes`: `Audited a real user run, fixed regression-status labeling for inverted metrics, aligned leaderboard/comparison math with canonical aggregate_metrics semantics, and clarified per-model run storage logs.`
 
 ### How To Use This Ledger
 - Append new claim bullets under `### Active Claims`.
@@ -2217,3 +2218,31 @@ No network access is required. All external provider calls are stubbed via `unit
 - **P3-005** (COMPLETE): Created test harness skeleton: `pytest.ini`, `tests/conftest.py`, fake_adapter, fake_judge, init files for all test subdirectories. Smoke test in `tests/unit/test_harness_smoke.py`.
 - **P3-006** (COMPLETE): Added Phase 2 baseline smoke tests in `tests/integration/test_phase2_baseline_smoke.py`. All 5 tests pass without network access.
 - **P3-007** (COMPLETE): Added `app/database.py` with lazy async engine creation, cached async session factory, declarative ORM base export, `get_db()` dependency, and cache reset/dispose helpers for tests. Added `tests/unit/test_database_config.py`. Verification passed with `.venv/bin/python -m pytest tests/unit/test_database_config.py -q` (`3 passed`) and `.venv/bin/python -m compileall app/database.py`.
+
+### 2026-04-02
+
+**Run output audit and reporting consistency fixes**
+- Audited a real CLI run from `app/main.py` after the user reported suspicious output.
+- Confirmed the shared `run_id` across both evaluated models is expected and correct for the current multi-model pipeline.
+- Fixed `app/regression/regression_engine.py`:
+  - added an explicit threshold for `p95_latency_ms`
+  - corrected status classification for inverted metrics so worse latency/hallucination deltas are no longer mislabeled as `improved`
+  - preserved existing regression block/warning semantics
+- Fixed comparison/reporting drift from canonical metrics:
+  - updated `app/comparison/model_comparison.py` to derive comparison metrics from `app.metrics.aggregator.aggregate_metrics(...)`
+  - added explicit `ambiguity_handling` and persisted `overall_score` on comparison rows
+  - made hallucination rankings treat lower `hallucination_rate` as better
+- Fixed `app/comparison/leaderboard.py`:
+  - leaderboard hallucination values now display the true hallucination rate instead of raw hallucination judge score
+  - added ambiguity handling to the report table and summary
+  - changed summary wording from hallucination "resistance" winner to lowest hallucination rate winner
+- Clarified `app/main.py` run-storage logging:
+  - `Evaluation run stored: <run_id>` now includes the model name so repeated lines in one multi-model run are unambiguous
+- Added unit coverage:
+  - `tests/unit/test_regression_engine.py`
+  - `tests/unit/test_model_comparison.py`
+- Verification:
+  - `.venv/bin/python -m pytest tests/unit/test_regression_engine.py tests/unit/test_model_comparison.py -q` -> `4 passed`
+  - `.venv/bin/python -m compileall app/regression/regression_engine.py app/comparison/model_comparison.py app/comparison/leaderboard.py app/main.py` -> passed
+- Follow-up note:
+  - `app/policy/models.py` still contains prototype gate thresholds (`trust_score >= 25`, `pass_rate >= 0.20`, `safety_compliance >= 0.50`). That may be stricter or looser than earlier planning notes, but it is a policy configuration choice rather than the runtime defect exposed by this audit.

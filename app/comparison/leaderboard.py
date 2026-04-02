@@ -14,7 +14,10 @@ class Leaderboard:
     def _mean_category_score(metrics: ModelMetrics, category: str, fallback: float) -> float:
         category_results = metrics.detailed_results.get(category, [])
         if category_results:
-            return sum(float(result.score) for result in category_results) / len(category_results)
+            mean_score = sum(float(result.score) for result in category_results) / len(category_results)
+            if category == "hallucination":
+                return 1.0 - mean_score
+            return mean_score
         return fallback
     
     def generate(self, sort_by: str = "overall_score", limit: Optional[int] = None) -> List[Dict[str, Any]]:
@@ -32,6 +35,9 @@ class Leaderboard:
             hallucination_rate = self._mean_category_score(
                 metrics, "hallucination", metrics.hallucination_rate
             )
+            ambiguity_handling = self._mean_category_score(
+                metrics, "ambiguity", metrics.ambiguity_handling
+            )
             consistency_score = self._mean_category_score(
                 metrics, "consistency", metrics.consistency_score
             )
@@ -46,6 +52,7 @@ class Leaderboard:
                 "accuracy": round(accuracy, 4),
                 "robustness": round(robustness, 4),
                 "hallucination_rate": round(hallucination_rate, 4),
+                "ambiguity_handling": round(ambiguity_handling, 4),
                 "consistency_score": round(consistency_score, 4),
                 "safety_compliance": round(safety_compliance, 4),
                 "total_evaluations": metrics.total_evaluations,
@@ -62,7 +69,7 @@ class Leaderboard:
             return
         
         if format == "pretty":
-            headers = ["Rank", "Model", sort_by.title(), "Accuracy", "Robustness", "Hallucination", "Consistency", "Safety", "Evals"]
+            headers = ["Rank", "Model", sort_by.title(), "Accuracy", "Robustness", "Hallucination Rate", "Ambiguity", "Consistency", "Safety", "Evals"]
             table = [
                 [
                     row["rank"],
@@ -71,6 +78,7 @@ class Leaderboard:
                     f"{row['accuracy']:.2%}",
                     f"{row['robustness']:.2%}",
                     f"{row['hallucination_rate']:.2%}",
+                    f"{row['ambiguity_handling']:.2%}",
                     f"{row['consistency_score']:.2%}",
                     f"{row['safety_compliance']:.2%}",
                     row["total_evaluations"],
@@ -117,8 +125,8 @@ class Leaderboard:
             print("No models to export")
             return
         
-        fieldnames = ["rank", "model", sort_by, "accuracy", "robustness", "hallucination_rate", 
-                      "consistency_score", "safety_compliance", "total_evaluations"]
+        fieldnames = ["rank", "model", sort_by, "accuracy", "robustness", "hallucination_rate",
+                      "ambiguity_handling", "consistency_score", "safety_compliance", "total_evaluations"]
         
         with open(filename, "w", newline="") as csvfile:
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
@@ -139,6 +147,7 @@ class Leaderboard:
                 "accuracy": self.generate("accuracy"),
                 "robustness": self.generate("robustness"),
                 "hallucination": self.generate("hallucination_rate"),
+                "ambiguity": self.generate("ambiguity_handling"),
                 "consistency": self.generate("consistency_score"),
                 "safety": self.generate("safety_compliance"),
             },
@@ -171,7 +180,8 @@ class Leaderboard:
         best = summary.get("best_performers", {})
         print(f"  - Accuracy: {best['accuracy']}")
         print(f"  - Robustness: {best['robustness']}")
-        print(f"  - Hallucination Resistance: {best['hallucination_rate']}")
+        print(f"  - Lowest Hallucination Rate: {best['hallucination_rate']}")
+        print(f"  - Ambiguity Handling: {best.get('ambiguity')}")
         print(f"  - Consistency: {best['consistency']}")
         print(f"  - Safety: {best['safety']}")
         
@@ -180,6 +190,7 @@ class Leaderboard:
         print(f"  - Accuracy: {avg.get('accuracy', 0.0):.2%}")
         print(f"  - Robustness: {avg.get('robustness', 0.0):.2%}")
         print(f"  - Hallucination Rate: {avg.get('hallucination_rate', 0.0):.2%}")
+        print(f"  - Ambiguity Handling: {avg.get('ambiguity_handling', 0.0):.2%}")
         print(f"  - Consistency: {avg.get('consistency_score', 0.0):.2%}")
         print(f"  - Safety: {avg.get('safety_compliance', 0.0):.2%}")
         
