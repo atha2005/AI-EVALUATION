@@ -1,0 +1,198 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+
+import CategoryRadarChart from "@/components/charts/CategoryRadarChart";
+import TrustScoreGauge from "@/components/charts/TrustScoreGauge";
+import KpiCard from "@/components/cards/KpiCard";
+import TopFailuresTable from "@/components/runs/TopFailuresTable";
+import { apiClient, type ReportSummary, type RunDetail } from "@/lib/api";
+import { queryKeys } from "@/lib/query-client";
+
+type RunDetailPageProps = {
+  params: {
+    run_id: string;
+  };
+};
+
+type CategoryBreakdown = Record<string, { score?: number | null }>;
+
+type FailureRecord = {
+  prompt?: string;
+  test_id?: string;
+  reason?: string;
+};
+
+function asNumber(value: unknown, fallback = 0) {
+  return typeof value === "number" ? value : fallback;
+}
+
+function normalisePercentage(value: number) {
+  return value <= 1 ? value * 100 : value;
+}
+
+function buildRadarItems(report: ReportSummary) {
+  const breakdown =
+    (report.trust_metrics.category_breakdown as CategoryBreakdown | undefined) ??
+    {};
+
+  return Object.entries(breakdown).map(([label, item]) => ({
+    label: label.replace(/_/g, " "),
+    value: asNumber(item?.score),
+  }));
+}
+
+function buildFailureRows(report: ReportSummary) {
+  const riskAnalysis = report.risk_analysis as Record<string, unknown>;
+  const buckets = [
+    {
+      key: "critical_failures",
+      severity: "critical",
+    },
+    {
+      key: "high_risk_failures",
+      severity: "high",
+    },
+  ] as const;
+
+  return buckets.flatMap(({ key, severity }) => {
+    const entries = (riskAnalysis[key] as FailureRecord[] | undefined) ?? [];
+    return entries.slice(0, 5).map((entry, index) => ({
+      label: entry.prompt ?? entry.test_id ?? `${severity} issue ${index + 1}`,
+      severity,
+      reason: entry.reason ?? "Risk incident recorded in the evaluation report.",
+    }));
+  });
+}
+
+function getPolicyDecision(report: ReportSummary) {
+  const gates = report.policy_gates as Record<string, unknown>;
+  return String(gates.decision ?? "warning").toUpperCase();
+}
+
+function getDriftFlag(run: RunDetail, report: ReportSummary) {
+  const runValue = run.metrics.drift_detected;
+  if (typeof runValue === "boolean") {
+    return runValue;
+  }
+
+  const riskAnalysis = report.risk_analysis as Record<string, unknown>;
+  return Boolean(riskAnalysis.drift_detected);
+}
+
+export default function RunDetailPage({ params }: RunDetailPageProps) {
+  const runQuery = useQuery({
+    queryKey: queryKeys.runDetail(params.run_id),
+    queryFn: () => apiClient.getRun(params.run_id),
+  });
+
+  const reportQuery = useQuery({
+    queryKey: queryKeys.report(params.run_id),
+    queryFn: () => apiClient.getReport(params.run_id),
+  });
+
+  if (runQuery.isLoading || reportQuery.isLoading) {
+    return (
+      <section className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <div className="h-80 animate-pulse rounded-3xl bg-white/[0.05]" />
+        <div className="grid gap-6">
+          <div className="h-40 animate-pulse rounded-3xl bg-white/[0.05]" />
+          <div className="h-72 animate-pulse rounded-3xl bg-white/[0.05]" />
+        </div>
+      </section>
+    );
+  }
+
+  if (runQuery.error || reportQuery.error || !runQuery.data || !reportQuery.data) {
+    return (
+      <section className="rounded-3xl border border-rose-400/20 bg-rose-400/10 p-8 text-rose-100">
+        Unable to load the run overview. Refresh once the backend is reachable.
+      </section>
+    );
+  }
+
+  const run = runQuery.data;
+  const report = reportQuery.data;
+  const trustScore = normalisePercentage(
+    asNumber(run.metrics.trust_score, asNumber(report.trust_metrics.trust_score)),
+  );
+  const passRate = normalisePercentage(
+    asNumber(run.metrics.pass_rate, asNumber(report.trust_metrics.pass_rate)),
+  );
+  const avgLatency = asNumber(run.metrics.avg_latency_ms);
+  const totalTests = asNumber(run.metrics.total_tests);
+  const policyDecision = getPolicyDecision(report);
+  const radarItems = buildRadarItems(report);
+  const failureRows = buildFailureRows(report);
+  const driftDetected = getDriftFlag(run, report);
+
+  return (
+    <section className="grid gap-6">
+      <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.04] p-6 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
+            Run overview
+          </p>
+          <h2 className="mt-3 text-3xl font-semibold text-white">
+            {run.model_name}
+          </h2>
+          <p className="mt-2 text-sm text-slate-400">
+            {run.run_id} · {run.domain ?? "general"} · {run.eval_mode ?? "balanced"}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <div className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-semibold uppercase tracking-[0.2em] text-cyan-100">
+            {policyDecision}
+          </div>
+          <div
+            className={`rounded-full border px-4 py-2 text-sm font-semibold uppercase tracking-[0.2em] ${
+              driftDetected
+                ? "border-amber-300/30 bg-amber-300/10 text-amber-100"
+                : "border-emerald-300/30 bg-emerald-300/10 text-emerald-100"
+            }`}
+          >
+            {driftDetected ? "Drift watch" : "No drift"}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <TrustScoreGauge score={trustScore} />
+        <div className="grid gap-6">
+          <div className="grid gap-4 md:grid-cols-3">
+            <KpiCard
+              helper="Aggregate trust score from the evaluation pipeline."
+              label="Trust score"
+              value={trustScore.toFixed(0)}
+            />
+            <KpiCard
+              helper="Passing share across the executed suite."
+              label="Pass rate"
+              value={`${passRate.toFixed(0)}%`}
+            />
+            <KpiCard
+              helper="Average latency across the recorded responses."
+              label="Avg latency"
+              value={`${avgLatency.toFixed(0)} ms`}
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <KpiCard
+              helper="Total evaluated prompts recorded for this run."
+              label="Total tests"
+              value={totalTests.toFixed(0)}
+            />
+            <KpiCard
+              helper="Current lifecycle state from the execution pipeline."
+              label="Run status"
+              value={run.status.toUpperCase()}
+            />
+          </div>
+          <CategoryRadarChart items={radarItems} />
+        </div>
+      </div>
+
+      <TopFailuresTable rows={failureRows} />
+    </section>
+  );
+}
