@@ -175,6 +175,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Phase 3 Live Ledger
 
 ### Active Claims
+- `task_id`: `P3-057` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:35:14Z` | `files`: `AGENTS.md`, `app/adversarial/sensitivity_analyzer.py`, `tests/unit/test_sensitivity_analyzer.py` | `blocker`: `none` | `notes`: `Implemented token-level brittleness scoring, token removal and synonym substitution analysis, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-056` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:33:40Z` | `files`: `AGENTS.md`, `app/adversarial/auto_adversary.py`, `tests/integration/adversarial/test_auto_adversary.py` | `blocker`: `none` | `notes`: `Implemented iterative adversarial campaigns with mutation, taxonomy-backed failure classification, defense recommendations, and verified 3 integration tests plus compileall.`
 - `task_id`: `P3-055` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:32:06Z` | `files`: `AGENTS.md`, `app/adversarial/improvement_engine.py`, `tests/unit/test_improvement_engine.py` | `blocker`: `none` | `notes`: `Implemented grouped failure ranking, encoded pathlines for all eight failure modes, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-054` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:28:13Z` | `files`: `AGENTS.md`, `app/adversarial/failure_taxonomy.py`, `tests/unit/test_failure_taxonomy.py` | `blocker`: `none` | `notes`: `Implemented the failure taxonomy engine with signal-driven classification, ambiguous-case fallback handling, and verified 4 unit tests plus compileall.`
@@ -246,6 +247,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-057 prompt sensitivity analyzer**
+
+P3-057 – Added `app/adversarial/sensitivity_analyzer.py` with prompt tokenization, token removal, synonym substitution, baseline scoring, token-level sensitivity computation, aggregate brittleness scoring, and danger-zone extraction suitable for a heatmap UI. Added `tests/unit/test_sensitivity_analyzer.py` covering stable prompts, brittle prompts, empty-input handling, and perturbation helpers. Verified with `./.venv/bin/python -m pytest tests/unit/test_sensitivity_analyzer.py -q` and `./.venv/bin/python -m compileall app/adversarial/sensitivity_analyzer.py`.
 
 **P3-056 auto adversary agent**
 
