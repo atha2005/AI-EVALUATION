@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-037` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:55:33Z` | `files`: `AGENTS.md`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/lib/api.ts`, `frontend/src/lib/query-client.ts`, `frontend/src/lib/store.ts`, `frontend/src/app/providers.tsx`, `frontend/src/app/layout.tsx` | `blocker`: `none` | `notes`: `Added a typed frontend API client, Clerk-token injection, React Query app providers, and a Zustand store for run list/detail/progress state.` 
 - `task_id`: `P3-036` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:47:26Z` | `files`: `AGENTS.md`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/middleware.ts`, `frontend/src/app/layout.tsx`, `frontend/src/app/(auth)/sign-in/[[...sign-in]]/page.tsx`, `frontend/src/app/(auth)/sign-up/[[...sign-up]]/page.tsx`, `frontend/src/lib/auth.ts` | `blocker`: `none` | `notes`: `Added ClerkProvider, route protection middleware, auth screens, and a JWT header helper for authenticated frontend API calls.` 
 - `task_id`: `P3-035` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:26:14Z` | `files`: `AGENTS.md`, `frontend/package.json`, `frontend/next.config.js`, `frontend/tsconfig.json`, `frontend/postcss.config.mjs`, `frontend/next-env.d.ts`, `frontend/src/app/layout.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/dashboard/page.tsx`, `frontend/src/styles/globals.css`, `frontend/legacy-static/index.html` | `blocker`: `none` | `notes`: `Replaced the static frontend with a Next.js 14 App Router scaffold, preserved the legacy single-page UI, and verified typecheck plus production build.` 
 - `task_id`: `P3-034` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T06:51:45Z` | `files`: `AGENTS.md`, `api/routers/billing.py`, `app/services/billing.py`, `tests/integration/api/test_billing_webhook.py`, `api/main.py`, `app/repositories/billing_repository.py` | `blocker`: `none` | `notes`: `Added Stripe webhook verification plus billing-state synchronization for subscription create, update, delete, and payment-failed events.` 
@@ -226,6 +227,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-037 typed frontend API and providers**
+
+P3-037 – Added a typed frontend API client for auth sync, runs, models, leaderboard, and reports; wired Clerk JWT injection for protected requests; introduced a shared React Query provider; and created a Zustand store for run list/detail/progress state. Verified with `cd frontend && npm run typecheck` and `cd frontend && npm run build`.
 
 **P3-036 Clerk authentication scaffold**
 
