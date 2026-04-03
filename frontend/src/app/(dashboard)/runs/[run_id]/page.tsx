@@ -9,6 +9,7 @@ import RunDetailTabs, {
   type RunDetailTabId,
   type RunDetailTabPanels,
 } from "@/components/runs/RunDetailTabs";
+import TestResultsTab from "@/components/runs/TestResultsTab";
 import TopFailuresTable from "@/components/runs/TopFailuresTable";
 import {
   ApiClientError,
@@ -182,6 +183,11 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
   const radarItems = buildRadarItems(report);
   const failureRows = buildFailureRows(report);
   const driftDetected = getDriftFlag(run, report);
+  const reportResults = Array.isArray(
+    (report as ReportSummary & { results?: unknown[] }).results,
+  )
+    ? ((report as ReportSummary & { results?: unknown[] }).results ?? [])
+    : [];
   const tabPanels: RunDetailTabPanels = {
     overview: (
       <section className="grid gap-6">
@@ -224,12 +230,7 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
         <TopFailuresTable rows={failureRows} />
       </section>
     ),
-    results: buildPlaceholder(
-      "Test results",
-      "Result-level drilldowns will populate this workspace.",
-      run,
-      report,
-    ),
+    results: <TestResultsTab results={reportResults} runId={run.run_id} />,
     trends: buildPlaceholder(
       "Trends",
       "Metric history, regression drift, and trajectory views land here.",

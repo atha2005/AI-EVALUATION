@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-042` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/TestResultsTab.tsx`, `frontend/src/components/tables/ResultsTable.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the expandable test-results workspace with presets, sorting, filters, and API-backed JSON/CSV exports, then wired it into the run detail shell.` 
 - `task_id`: `P3-041` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx`, `frontend/src/components/runs/RunDetailTabs.tsx` | `blocker`: `none` | `notes`: `Refactored the run detail page into a shared workspace shell with URL-persisted tabs, single-fetch data fan-out, and clean invalid-run handling.` 
 - `task_id`: `P3-040` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/page.tsx`, `frontend/src/components/runs/RunHistoryTable.tsx` | `blocker`: `none` | `notes`: `Added the run history page with a v1 API-backed list, status/model/domain/decision filters, detail links, and loading/error/empty states.` 
 - `task_id`: `P3-039` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:03:01Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx`, `frontend/src/components/charts/TrustScoreGauge.tsx`, `frontend/src/components/charts/CategoryRadarChart.tsx`, `frontend/src/components/cards/KpiCard.tsx`, `frontend/src/components/runs/TopFailuresTable.tsx` | `blocker`: `none` | `notes`: `Built the run overview page with a reusable trust gauge, KPI cards, radar chart, policy and drift badges, and a top-failures table driven from typed run/report data.` 
@@ -231,6 +232,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-042 test results tab**
+
+P3-042 – Added `TestResultsTab` plus an expandable `ResultsTable` with category, risk, evaluator, score, and latency controls; preset filters for critical failures, LLM-judged rows, and regressions; row-level prompt/judge/signals expansion; and API-backed JSON/CSV export actions. Verified with `cd frontend && npm run typecheck && npm run build`.
 
 **P3-041 run detail shell and tabs**
 
