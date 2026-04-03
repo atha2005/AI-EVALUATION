@@ -609,6 +609,8 @@ class UsageRecord(TimestampMixin, Base):
     test_cases_executed: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0
     )
+    judge_calls: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    storage_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     api_requests: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     llm_tokens_consumed: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0

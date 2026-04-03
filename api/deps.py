@@ -20,8 +20,10 @@ from app.database import get_db
 from app.models.db_models import Organization
 from app.repositories.api_key_repository import APIKeyRepository
 from app.repositories.billing_repository import BillingRepository
+from app.repositories.usage_repository import UsageRepository
 from app.services.api_keys import APIKeyService
 from app.services.rate_limit import RateLimitResult, TokenBucketRateLimiter
+from app.services.usage_meter import PlanLimitExceededError, UsageMeterService
 
 _bearer = HTTPBearer(auto_error=False)
 _api_key_bearer = HTTPBearer(auto_error=False, scheme_name="ApiKeyBearer")
@@ -89,6 +91,10 @@ async def get_api_key_context(
         raise HTTPException(status_code=401, detail="Missing API key")
 
     api_keys = APIKeyService(APIKeyRepository(session))
+    usage_meter = UsageMeterService(
+        UsageRepository(session),
+        BillingRepository(session),
+    )
     verification = await api_keys.verify_key(
         org_id=org_id_hint,
         raw_key=credentials.credentials,
@@ -108,6 +114,14 @@ async def get_api_key_context(
             detail=f"Rate limit exceeded for plan '{plan}'. Retry in {retry_after}s.",
             headers={"Retry-After": str(retry_after)},
         )
+
+    try:
+        await usage_meter.ensure_within_plan(org_id_hint, api_requests=1)
+    except PlanLimitExceededError as exc:
+        raise HTTPException(status_code=402, detail=str(exc))
+
+    await usage_meter.record_usage(org_id_hint, api_requests=1)
+    await api_keys.record_request(verification.key_id)
 
     return MachineAPIContext(
         org_id=org_id_hint,

@@ -119,10 +119,25 @@ async def _execute(
         for state in ("EVALUATING", "AGGREGATING", "COMPLETE"):
             await machine.transition(state)
         # Persist final metrics on the EvalRun row
+        from app.repositories.billing_repository import BillingRepository
         repo = RunRepository(session)
+        from app.repositories.usage_repository import UsageRepository
+        from app.services.usage_meter import UsageMeterService
+
         run = await repo.get_by_run_id(org_id, run_id)
         if run is not None:
             run.metrics = result.get("metrics", {})
+        usage = result.get("usage", {}) or {}
+        await UsageMeterService(
+            UsageRepository(session),
+            BillingRepository(session),
+        ).record_usage(
+            org_id,
+            test_cases_executed=int(usage.get("test_cases_executed", 0) or 0),
+            judge_calls=int(usage.get("judge_calls", 0) or 0),
+            storage_bytes=int(usage.get("storage_bytes", 0) or 0),
+            llm_tokens_consumed=int(usage.get("llm_tokens_consumed", 0) or 0),
+        )
         await session.commit()
 
     return result

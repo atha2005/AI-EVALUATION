@@ -120,6 +120,7 @@ class TestUsageRecord:
         assert {
             "id", "org_id", "billing_period",
             "eval_runs", "test_cases_executed",
+            "judge_calls", "storage_bytes",
             "api_requests", "llm_tokens_consumed",
         } <= cols
 
@@ -127,6 +128,8 @@ class TestUsageRecord:
         table = UsageRecord.__table__
         assert table.c.eval_runs.default.arg == 0
         assert table.c.test_cases_executed.default.arg == 0
+        assert table.c.judge_calls.default.arg == 0
+        assert table.c.storage_bytes.default.arg == 0
         assert table.c.api_requests.default.arg == 0
         assert table.c.llm_tokens_consumed.default.arg == 0
 

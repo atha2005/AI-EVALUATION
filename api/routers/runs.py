@@ -24,6 +24,7 @@ from api.deps import get_current_org
 from app.database import get_db
 from app.models.db_models import Organization
 from app.services.rbac import Role, require_org_permission
+from app.services.usage_meter import PlanLimitExceededError, UsageMeterService
 
 logger = logging.getLogger(__name__)
 
@@ -84,9 +85,27 @@ async def create_run(
 
     Returns immediately with the run_id and QUEUED status.
     """
+    from app.repositories.billing_repository import BillingRepository
     from app.repositories.run_repository import RunRepository
+    from app.repositories.usage_repository import UsageRepository
 
     run_id = str(uuid.uuid4())
+    usage_meter = UsageMeterService(
+        UsageRepository(db),
+        BillingRepository(db),
+    )
+    try:
+        await usage_meter.ensure_within_plan(
+            current_org.id,
+            api_requests=1,
+            eval_runs=1,
+        )
+    except PlanLimitExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=str(exc),
+        )
+
     run_repo = RunRepository(db)
     run = await run_repo.create(
         org_id=current_org.id,
@@ -95,6 +114,11 @@ async def create_run(
         domain=body.domain,
         eval_mode=body.eval_mode,
         status="PENDING",
+    )
+    await usage_meter.record_usage(
+        current_org.id,
+        api_requests=1,
+        eval_runs=1,
     )
     await db.commit()
 

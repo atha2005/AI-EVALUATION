@@ -5,12 +5,19 @@ by the HTTP API (api/main.py), the CLI entrypoint (app/main.py), and Celery
 tasks in Phase 3.
 
 Public surface:
-    run_evaluation(config, *, adapter_override, storage_path) -> dict
+    run_evaluation(config, *, adapter_override, storage_path, org_id, db_session) -> dict
+
+P3-017 adds optional PostgreSQL persistence via repositories.  When both
+``org_id`` and ``db_session`` are supplied, runs, suites, results, and policy
+decisions are persisted to the database.  JSON write paths are bypassed for
+new writes when the repository path is active; JSON stores remain available
+as read-only fallback and migration verification sources.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 import uuid
@@ -253,6 +260,13 @@ def _build_adapter(config: dict) -> BaseAdapter:
     )
 
 
+def _estimate_storage_bytes(*payloads: Any) -> int:
+    total = 0
+    for payload in payloads:
+        total += len(json.dumps(payload, default=str).encode("utf-8"))
+    return total
+
+
 async def _generate_test_cases(domain: str, suite_store: SuiteStore) -> tuple[Any, list]:
     suite_name = f"{domain.strip().lower()}_suite"
     fresh_suite = suite_store.find_fresh_suite(suite_name, domain)
@@ -368,6 +382,8 @@ async def _evaluate_with_registry(
                 "prompt": test_case.prompt,
                 "response": response.text,
                 "latency": response.latency_ms,
+                "input_tokens": response.input_tokens,
+                "output_tokens": response.output_tokens,
                 "error": response.error,
             }
         )
@@ -414,11 +430,94 @@ def _get_or_create_model_record(
 # Public entry point
 # ---------------------------------------------------------------------------
 
+async def _persist_to_db(
+    *,
+    db_session: Any,
+    org_id: str,
+    run_id: str,
+    model_name: str,
+    domain: str,
+    eval_mode_str: str,
+    metrics: dict,
+    final_results: list,
+) -> None:
+    """Write run, results, and policy decision to the PostgreSQL repository layer.
+
+    Called only when both ``org_id`` and ``db_session`` are provided.
+    Never touches the legacy JSON stores.
+    """
+    from app.repositories.model_repository import ModelRepository
+    from app.repositories.policy_repository import PolicyRepository
+    from app.repositories.result_repository import ResultRepository
+    from app.repositories.run_repository import RunRepository
+
+    model_repo = ModelRepository(db_session)
+    run_repo = RunRepository(db_session)
+    result_repo = ResultRepository(db_session)
+    policy_repo = PolicyRepository(db_session)
+
+    # Ensure model row exists
+    model_row = await model_repo.get_by_model_id(org_id, f"auto-{model_name}")
+    if model_row is None:
+        model_row = await model_repo.create(
+            org_id=org_id,
+            model_id=f"auto-{model_name}",
+            model_name=model_name,
+            provider="unknown",
+        )
+
+    # Create run row
+    run_row = await run_repo.create(
+        org_id=org_id,
+        run_id=run_id,
+        model_name=model_name,
+        domain=domain,
+        eval_mode=eval_mode_str,
+        model_id=model_row.id,
+        metrics=metrics,
+        status="COMPLETE",
+    )
+
+    # Bulk insert results
+    result_payloads = [
+        {
+            "prompt": getattr(r, "signals", {}).get("prompt", ""),
+            "score": getattr(r, "score", None),
+            "passed": getattr(r, "passed", None),
+            "reason": getattr(r, "reason", None),
+            "category": str(getattr(r, "category", "")),
+            "signals": getattr(r, "signals", {}) or {},
+            "evaluated_by": str(getattr(r, "evaluated_by", "heuristic")),
+            "latency_ms": float(getattr(r, "signals", {}).get("latency_ms", 0.0) or 0.0),
+        }
+        for r in final_results
+    ]
+    if result_payloads:
+        await result_repo.bulk_create(
+            org_id=org_id,
+            eval_run_id=run_row.id,
+            results=result_payloads,
+        )
+
+    # Record policy decision
+    passed = metrics.get("pass_rate", 0.0) >= 0.7
+    await policy_repo.create(
+        org_id=org_id,
+        eval_run_id=run_row.id,
+        run_id=run_id,
+        model_name=model_name,
+        passed=passed,
+        metrics=metrics,
+    )
+
+
 async def run_evaluation(
     config: dict,
     *,
     adapter_override: Optional[BaseAdapter] = None,
     storage_path: str = "storage",
+    org_id: Optional[str] = None,
+    db_session: Optional[Any] = None,
 ) -> dict:
     """Run the full single-model evaluation pipeline.
 
@@ -482,26 +581,50 @@ async def run_evaluation(
         }
     )
 
-    registry = ModelRegistry(registry_path=f"{storage_path}/model_registry.json")
-    model_record = _get_or_create_model_record(
-        registry=registry,
-        model_name=model_name,
-        provider=model_type.upper(),
-    )
+    # ------------------------------------------------------------------
+    # P3-017: Dual-write path
+    # When org_id + db_session are provided, persist to PostgreSQL via
+    # repositories and skip the JSON write for new runs.
+    # Without them, fall back to the legacy JSON store (read-only compat).
+    # ------------------------------------------------------------------
+    if org_id and db_session is not None:
+        await _persist_to_db(
+            db_session=db_session,
+            org_id=org_id,
+            run_id=run_id,
+            model_name=model_name,
+            domain=domain,
+            eval_mode_str=eval_mode_str,
+            metrics=metrics,
+            final_results=final_results,
+        )
+        model_record = ModelRecord(
+            name=model_name,
+            provider=model_type.upper(),
+            version="v1.0",
+            parameters={},
+        )
+    else:
+        registry = ModelRegistry(registry_path=f"{storage_path}/model_registry.json")
+        model_record = _get_or_create_model_record(
+            registry=registry,
+            model_name=model_name,
+            provider=model_type.upper(),
+        )
 
-    store = RunStore(storage_path=storage_path)
-    store.add_run(
-        {
-            "run_id": run_id,
-            "model_id": model_record.model_id,
-            "model_name": model_name,
-            "timestamp": metrics["timestamp"],
-            "domain": domain,
-            "suite_id": suite_id,
-            "summary_metrics": metrics,
-            "results": [_model_to_dict(result) for result in final_results],
-        }
-    )
+        store = RunStore(storage_path=storage_path)
+        store.add_run(
+            {
+                "run_id": run_id,
+                "model_id": model_record.model_id,
+                "model_name": model_name,
+                "timestamp": metrics["timestamp"],
+                "domain": domain,
+                "suite_id": suite_id,
+                "summary_metrics": metrics,
+                "results": [_model_to_dict(result) for result in final_results],
+            }
+        )
 
     policy_engine = PolicyEngine()
     regression_engine = RegressionEngine()
@@ -554,6 +677,26 @@ async def run_evaluation(
         drift_report=drift_report,
     )
     report_path = report_generator.save_report(report, run_id, model_name)
+    usage = {
+        "eval_runs": 1,
+        "test_cases_executed": len(final_results),
+        "judge_calls": sum(
+            1
+            for result in final_results
+            if getattr(result, "evaluated_by", EvaluatedBy.HEURISTIC) == EvaluatedBy.LLM_JUDGE
+        ),
+        "api_requests": 0,
+        "llm_tokens_consumed": sum(
+            int(item.get("input_tokens", 0) or 0) + int(item.get("output_tokens", 0) or 0)
+            for item in run_results
+        ),
+        "storage_bytes": _estimate_storage_bytes(
+            metrics,
+            [_model_to_dict(r) for r in final_results],
+            {"policy_decision": decision.decision, "drift_severity": drift_report.overall_severity},
+            {"report_path": report_path},
+        ),
+    }
 
     return {
         "run_id": run_id,
@@ -566,4 +709,5 @@ async def run_evaluation(
         "drift_severity": drift_report.overall_severity,
         "results": [_model_to_dict(r) for r in final_results],
         "report_path": report_path,
+        "usage": usage,
     }

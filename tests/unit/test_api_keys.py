@@ -111,7 +111,7 @@ class TestAPIKeyService:
 
         _run(_test())
 
-    def test_verify_key_updates_last_used_and_request_count(self):
+    def test_verify_key_does_not_mutate_request_count(self):
         async def _test():
             raw_key = generate_raw_key()
             repo = MagicMock()
@@ -136,10 +136,24 @@ class TestAPIKeyService:
             assert first is not None
             assert second is not None
             assert first.key_id == "key_1"
-            assert first.request_count == 1
-            assert second.request_count == 2
-            assert second.last_used_at.tzinfo is timezone.utc
-            assert repo.touch.await_count == 2
+            assert first.request_count == 0
+            assert second.request_count == 0
+            assert second.last_used_at is None
+            repo.touch.assert_not_called()
+
+        _run(_test())
+
+    def test_record_request_updates_persisted_usage(self):
+        async def _test():
+            repo = MagicMock()
+            repo.touch = AsyncMock()
+            service = APIKeyService(repo)
+
+            await service.record_request("key_1")
+            await service.record_request("key_1")
+
+            repo.touch.assert_awaited()
+            assert service.get_request_count("key_1") == 2
 
         _run(_test())
 

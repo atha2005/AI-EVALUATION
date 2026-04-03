@@ -86,12 +86,24 @@ class TestAPIKeyRateLimitDependency:
                     new=AsyncMock(return_value=fake_verification),
                 ),
                 patch(
+                    "api.deps.APIKeyService.record_request",
+                    new=AsyncMock(),
+                ),
+                patch(
                     "api.deps.BillingRepository.get_plan",
                     new=AsyncMock(return_value="pro"),
                 ),
                 patch(
                     "api.deps.TokenBucketRateLimiter.consume",
                     new=AsyncMock(return_value=fake_rate_limit),
+                ),
+                patch(
+                    "api.deps.UsageMeterService.ensure_within_plan",
+                    new=AsyncMock(),
+                ),
+                patch(
+                    "api.deps.UsageMeterService.record_usage",
+                    new=AsyncMock(),
                 ),
             ):
                 result = await get_api_key_context(
@@ -130,12 +142,24 @@ class TestAPIKeyRateLimitDependency:
                     new=AsyncMock(return_value=fake_verification),
                 ),
                 patch(
+                    "api.deps.APIKeyService.record_request",
+                    new=AsyncMock(),
+                ),
+                patch(
                     "api.deps.BillingRepository.get_plan",
                     new=AsyncMock(return_value="free"),
                 ),
                 patch(
                     "api.deps.TokenBucketRateLimiter.consume",
                     new=AsyncMock(return_value=fake_rate_limit),
+                ),
+                patch(
+                    "api.deps.UsageMeterService.ensure_within_plan",
+                    new=AsyncMock(),
+                ),
+                patch(
+                    "api.deps.UsageMeterService.record_usage",
+                    new=AsyncMock(),
                 ),
             ):
                 with pytest.raises(HTTPException) as exc_info:

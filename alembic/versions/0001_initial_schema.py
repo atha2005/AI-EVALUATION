@@ -275,6 +275,8 @@ def upgrade() -> None:
         sa.Column("billing_period", sa.String(20), nullable=False),
         sa.Column("eval_runs", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("test_cases_executed", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
+        sa.Column("judge_calls", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
+        sa.Column("storage_bytes", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
         sa.Column("api_requests", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
         sa.Column("llm_tokens_consumed", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),

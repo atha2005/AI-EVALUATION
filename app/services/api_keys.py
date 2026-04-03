@@ -194,7 +194,7 @@ class APIKeyService:
         org_id: str,
         raw_key: str,
     ) -> APIKeyVerification | None:
-        """Verify a presented key for *org_id* and update usage tracking."""
+        """Verify a presented key for *org_id* without mutating usage tracking."""
         prefix = key_lookup_prefix(raw_key).strip()
         if not prefix:
             return None
@@ -208,23 +208,20 @@ class APIKeyService:
             if not verify_hash(raw_key, candidate.key_hash):
                 continue
 
-            now = datetime.now(timezone.utc)
-            await self._repository.touch(candidate.id)
-            if hasattr(candidate, "request_count"):
-                candidate.request_count = int(getattr(candidate, "request_count", 0) or 0) + 1
-                current_count = candidate.request_count
-            else:
-                self._request_counts[candidate.id] = self._request_counts.get(candidate.id, 0) + 1
-                current_count = self._request_counts[candidate.id]
             return APIKeyVerification(
                 key_id=candidate.id,
                 org_id=candidate.org_id,
                 name=candidate.name,
                 scopes=resolve_scopes(candidate.scopes),
-                request_count=current_count,
-                last_used_at=now,
+                request_count=int(getattr(candidate, "request_count", 0) or 0),
+                last_used_at=getattr(candidate, "last_used_at", None),
             )
         return None
+
+    async def record_request(self, key_id: str) -> None:
+        """Persist a successfully authenticated API-key request."""
+        await self._repository.touch(key_id)
+        self._request_counts[key_id] = self._request_counts.get(key_id, 0) + 1
 
     async def revoke_key(self, *, org_id: str, key_id: str) -> bool:
         """Revoke a key in an org-scoped way."""

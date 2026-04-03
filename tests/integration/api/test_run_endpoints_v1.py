@@ -65,6 +65,14 @@ class TestCreateRun:
                     new=AsyncMock(return_value=_membership("member")),
                 ),
                 patch(
+                    "api.routers.runs.UsageMeterService.ensure_within_plan",
+                    new=AsyncMock(),
+                ),
+                patch(
+                    "api.routers.runs.UsageMeterService.record_usage",
+                    new=AsyncMock(),
+                ),
+                patch(
                     "app.repositories.run_repository.RunRepository.create",
                     new=create_mock,
                 ),
@@ -141,6 +149,14 @@ class TestCreateRun:
                 patch(
                     "app.repositories.membership_repository.MembershipRepository.get_member",
                     new=AsyncMock(return_value=_membership("admin")),
+                ),
+                patch(
+                    "api.routers.runs.UsageMeterService.ensure_within_plan",
+                    new=AsyncMock(),
+                ),
+                patch(
+                    "api.routers.runs.UsageMeterService.record_usage",
+                    new=AsyncMock(),
                 ),
                 patch(
                     "app.repositories.run_repository.RunRepository.create",
