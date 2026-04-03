@@ -9,11 +9,16 @@ type DashboardLayoutProps = {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
-    <div className="grid min-h-[70vh] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <Sidebar />
-      <div className="flex min-h-[70vh] flex-col gap-6">
-        <Topbar />
-        <main className="flex-1">{children}</main>
+    <div
+      className="min-h-screen p-4 md:p-6"
+      style={{ background: "var(--bg)" }}
+    >
+      <div className="grid min-h-[calc(100vh-3rem)] gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <Sidebar />
+        <div className="flex min-h-full flex-col gap-4">
+          <Topbar />
+          <main className="flex-1">{children}</main>
+        </div>
       </div>
     </div>
   );

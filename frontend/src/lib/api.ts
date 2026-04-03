@@ -147,4 +147,16 @@ export const apiClient = {
   getReport(runId: string) {
     return request<ReportSummary>(`/api/v1/runs/${runId}/report`);
   },
+  createRun(body: { model_name: string; domain: string; eval_mode: string }) {
+    return request<{ run_id: string; id: string }>("/api/v1/runs", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+  triggerAdversarialProfile(body: { model_name: string; domain: string }) {
+    return request<{ status: string; message: string }>("/api/v1/adversarial/capability-profile", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
 };

@@ -249,6 +249,26 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### 2026-04-03
 
+**UI-OVERHAUL frontend full redesign and bug fix pass**
+
+UI-OVERHAUL – Comprehensive frontend overhaul across all phases:
+- Fixed critical API double-path bug: `NEXT_PUBLIC_API_BASE_URL` corrected from `http://localhost:8000/api/v1` to `http://localhost:8000` (api.ts already prefixes `/api/v1/` on all paths).
+- Applied Bloomberg Terminal/Linear design system: CSS variable tokens (`--bg #0A0A0F`, `--accent #4F6EF7`, etc.), Google Fonts (IBM Plex Sans, DM Mono), updated button styles globally.
+- Created missing pages: `/leaderboard`, `/adversarial`, `/runs/new` — all were 404 (sidebar links were broken).
+- Rebuilt landing page (`/`) with hero, CTA to `/runs/new`, 3 value props.
+- Rebuilt dashboard with live stats from `listRuns()`.
+- Fixed root layout: removed hard-coded "Evaluation Dashboard" header that showed on all pages including auth.
+- Updated sidebar: added "New Evaluation" → `/runs/new`, design token colors.
+- Updated topbar: removed placeholder text, shows page title from pathname.
+- Fixed security issue: removed `org_id` from adversarial API call body (backend must derive from auth token).
+- Fixed cache mutation: `runs.sort()` → `[...runs].sort()` in dashboard.
+- Fixed dead CTA link: landing page "View Dashboard" → `/dashboard` (was `/sign-in`).
+- Fixed misleading UI copy for API key field in runs wizard.
+- Added `createRun()` and `triggerAdversarialProfile()` to `src/lib/api.ts`.
+- Verified: `npm run typecheck` 0 errors, `npm run build` 0 errors, 13 routes compiled.
+
+
+
 **P3-058 adversarial artifact persistence and endpoints**
 
 P3-058 – Added `app/repositories/adversarial_repository.py` with org-scoped retrieval helpers for capability profiles, campaigns, classifications, improvement reports, sensitivity maps, and aggregate run/model reports. Updated `api/routers/adversarial.py` to use the repository layer and expose reusable run-scoped and model-scoped adversarial report endpoints alongside the existing artifact routes. Added `tests/integration/api/test_adversarial_report_endpoints.py` covering stored run-report and model-report payload round-trips through the API surface. Verified with `./.venv/bin/python -m pytest tests/integration/api/test_adversarial_report_endpoints.py -q`, including retrieval of stored adversarial report payloads and direct equality checks against the persisted fixture data.

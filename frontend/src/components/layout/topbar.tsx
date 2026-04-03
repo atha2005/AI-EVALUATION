@@ -1,24 +1,58 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { OrganizationSwitcher, SignedIn, UserButton } from "@clerk/nextjs";
 
+const PAGE_TITLES: Record<string, string> = {
+  "/dashboard": "Overview",
+  "/runs": "Evaluation Runs",
+  "/runs/new": "New Evaluation",
+  "/leaderboard": "Leaderboard",
+  "/models": "Models",
+  "/suites": "Test Suites",
+  "/adversarial": "Adversarial Intelligence",
+};
+
+function usePageTitle(): string {
+  const pathname = usePathname();
+
+  if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
+
+  // Dynamic routes
+  if (pathname.startsWith("/runs/") && pathname !== "/runs/new") {
+    return "Run Detail";
+  }
+  if (pathname.startsWith("/models/")) {
+    return "Model Detail";
+  }
+
+  return "Dashboard";
+}
+
 export default function Topbar() {
+  const title = usePageTitle();
+
   return (
-    <header className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.04] p-5 lg:flex-row lg:items-center lg:justify-between">
-      <div>
-        <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
-          Authenticated workspace
-        </p>
-        <h2 className="mt-3 text-2xl font-semibold text-white">
-          Shared dashboard shell
-        </h2>
-        <p className="mt-2 text-sm text-slate-400">
-          Org-aware navigation, auth controls, and route-level shell scaffolding.
-        </p>
-      </div>
+    <header
+      className="flex items-center justify-between rounded-2xl border px-5 py-4"
+      style={{
+        background: "var(--surface-1)",
+        borderColor: "var(--border)",
+      }}
+    >
+      <h1 className="text-base font-semibold text-[var(--text-primary)]">
+        {title}
+      </h1>
+
       <SignedIn>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <div
+            className="rounded-xl border px-2 py-1.5"
+            style={{
+              background: "var(--surface-2)",
+              borderColor: "var(--border)",
+            }}
+          >
             <OrganizationSwitcher
               afterCreateOrganizationUrl="/dashboard"
               afterLeaveOrganizationUrl="/"
@@ -26,7 +60,13 @@ export default function Topbar() {
               hidePersonal
             />
           </div>
-          <div className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2">
+          <div
+            className="rounded-xl border px-2 py-1.5"
+            style={{
+              background: "var(--surface-2)",
+              borderColor: "var(--border)",
+            }}
+          >
             <UserButton afterSignOutUrl="/" />
           </div>
         </div>

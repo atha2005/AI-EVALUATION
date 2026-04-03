@@ -1,7 +1,20 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
 :root {
   color-scheme: dark;
+
+  /* Design tokens */
+  --bg: #0A0A0F;
+  --surface-1: #111118;
+  --surface-2: #1A1A24;
+  --border: #2A2A3A;
+  --accent: #4F6EF7;
+  --accent-success: #22C55E;
+  --accent-warning: #F59E0B;
+  --accent-danger: #EF4444;
+  --text-primary: #F0F0F8;
+  --text-secondary: #8888AA;
 }
 
 * {
@@ -12,13 +25,18 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: #020617;
-  font-family: var(--font-geist-sans, "Segoe UI", sans-serif);
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+code, pre, .mono {
+  font-family: "DM Mono", "Fira Code", monospace;
 }
 
 .btn-primary,
@@ -27,24 +45,38 @@ a {
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem 1.5rem;
   font-size: 0.95rem;
   font-weight: 600;
   transition:
     transform 160ms ease,
     background-color 160ms ease,
-    border-color 160ms ease;
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+  cursor: pointer;
+  text-decoration: none;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #22d3ee, #0284c7);
-  color: #082f49;
+  background: var(--accent);
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+
+.btn-primary:hover {
+  background: #3d5ae5;
+  box-shadow: 0 0 24px rgba(79, 110, 247, 0.35);
 }
 
 .btn-secondary {
-  border: 1px solid rgb(148 163 184 / 0.35);
-  background: rgb(15 23 42 / 0.7);
-  color: rgb(226 232 240);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent);
+  background: rgba(79, 110, 247, 0.08);
 }
 
 .btn-primary:hover,

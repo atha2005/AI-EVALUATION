@@ -5,39 +5,91 @@ import { usePathname } from "next/navigation";
 
 const navItems = [
   { href: "/dashboard", label: "Overview" },
+  { href: "/runs/new", label: "+ New Evaluation", highlight: true },
   { href: "/runs", label: "Runs" },
+  { href: "/leaderboard", label: "Leaderboard" },
   { href: "/models", label: "Models" },
   { href: "/suites", label: "Suites" },
-  { href: "/leaderboard", label: "Leaderboard" },
   { href: "/adversarial", label: "Adversarial" },
-  { href: "/reports", label: "Reports" },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="rounded-3xl border border-white/10 bg-slate-950/70 p-5 shadow-2xl shadow-cyan-950/20">
+    <aside
+      className="rounded-2xl border p-5"
+      style={{
+        background: "var(--surface-1)",
+        borderColor: "var(--border)",
+      }}
+    >
       <div className="mb-6">
-        <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
+        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--accent)]">
           Navigation
         </p>
-        <h2 className="mt-3 text-2xl font-semibold text-white">Phase 3 Shell</h2>
+        <h2 className="mt-3 text-xl font-semibold text-[var(--text-primary)]">
+          EvalPlatform
+        </h2>
       </div>
-      <nav className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      <nav className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
         {navItems.map((item) => {
           const isActive =
-            pathname === item.href || pathname.startsWith(`${item.href}/`);
+            item.href === "/runs"
+              ? pathname === "/runs" || (pathname.startsWith("/runs/") && !pathname.startsWith("/runs/new"))
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+          if (item.highlight) {
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-xl border px-4 py-3 text-sm font-semibold text-center transition"
+                style={{
+                  borderColor: isActive
+                    ? "var(--accent)"
+                    : "rgba(79,110,247,0.4)",
+                  background: isActive
+                    ? "var(--accent)"
+                    : "rgba(79,110,247,0.1)",
+                  color: isActive ? "#ffffff" : "var(--accent)",
+                }}
+              >
+                {item.label}
+              </Link>
+            );
+          }
 
           return (
             <Link
               key={item.href}
-              className={`rounded-2xl border px-4 py-3 text-sm font-medium transition ${
-                isActive
-                  ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-100"
-                  : "border-white/5 bg-white/[0.02] text-slate-300 hover:border-white/10 hover:bg-white/[0.04]"
-              }`}
+              className="rounded-xl border px-4 py-3 text-sm font-medium transition"
+              style={{
+                borderColor: isActive ? "var(--accent)" : "transparent",
+                background: isActive
+                  ? "rgba(79,110,247,0.1)"
+                  : "transparent",
+                color: isActive
+                  ? "var(--accent)"
+                  : "var(--text-secondary)",
+              }}
               href={item.href}
+              onMouseEnter={(e) => {
+                if (!isActive) {
+                  (e.currentTarget as HTMLElement).style.background =
+                    "var(--surface-2)";
+                  (e.currentTarget as HTMLElement).style.color =
+                    "var(--text-primary)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!isActive) {
+                  (e.currentTarget as HTMLElement).style.background =
+                    "transparent";
+                  (e.currentTarget as HTMLElement).style.color =
+                    "var(--text-secondary)";
+                }
+              }}
             >
               {item.label}
             </Link>
