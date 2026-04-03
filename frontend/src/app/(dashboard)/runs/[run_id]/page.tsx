@@ -11,6 +11,7 @@ import RunDetailTabs, {
   type RunDetailTabPanels,
 } from "@/components/runs/RunDetailTabs";
 import ComparisonTab from "@/components/runs/ComparisonTab";
+import PolicyReportsTab from "@/components/runs/PolicyReportsTab";
 import TestResultsTab from "@/components/runs/TestResultsTab";
 import TrendsTab from "@/components/runs/TrendsTab";
 import TopFailuresTable from "@/components/runs/TopFailuresTable";
@@ -259,12 +260,7 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
         report={report}
       />
     ),
-    policy: buildPlaceholder(
-      "Policy & reports",
-      "Governance outcomes, approvals, and audit history render here.",
-      run,
-      report,
-    ),
+    policy: <PolicyReportsTab report={report} runId={run.run_id} />,
   };
 
   return (

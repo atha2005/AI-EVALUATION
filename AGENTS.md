@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-046` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/PolicyReportsTab.tsx`, `frontend/src/components/tables/GateResultsTable.tsx`, `frontend/src/components/runs/ApprovalForm.tsx`, `frontend/src/components/runs/AuditLogPanel.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the governance workspace with gate results, approval request UI, audit export panel, RBAC-aware approval checks, and an adjacent page integration.` 
 - `task_id`: `P3-045` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/AdversarialTab.tsx`, `frontend/src/components/adversarial/AttackStream.tsx`, `frontend/src/components/adversarial/FailureTaxonomyTree.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the adversarial workspace shell with launcher form state, attack stream, success-rate meter, taxonomy tree, heatmap placeholder, and a minimal page integration.` 
 - `task_id`: `P3-044` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/ComparisonTab.tsx`, `frontend/src/components/charts/CostQualityScatter.tsx`, `frontend/src/components/tables/MetricDeltaTable.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the comparison workspace with backend-driven target selection, radar overlays, category winner badges, metric deltas, a cost-vs-quality scatter plot, and an adjacent page integration.` 
 - `task_id`: `P3-043` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/TrendsTab.tsx`, `frontend/src/components/charts/MetricTimeSeries.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the historical trends workspace with multi-model overlays, metric visibility toggles, baseline and regression markers, drift overlays, and a minimal page integration.` 
@@ -235,6 +236,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-046 policy and reports tab**
+
+P3-046 – Added `PolicyReportsTab`, `GateResultsTable`, `ApprovalForm`, and `AuditLogPanel` with gate visibility, approval-request UI for warning decisions, audit export controls, and RBAC-aware approval gating via Clerk organization membership. Verified with `cd frontend && npm run typecheck && npm run build`.
 
 **P3-045 adversarial tab shell**
 
