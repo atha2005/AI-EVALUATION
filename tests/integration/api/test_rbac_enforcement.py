@@ -61,6 +61,14 @@ class TestRunCreateRBAC:
                     new=AsyncMock(return_value=_membership(role)),
                 ),
                 patch(
+                    "api.routers.runs.UsageMeterService.ensure_within_plan",
+                    new=AsyncMock(),
+                ),
+                patch(
+                    "api.routers.runs.UsageMeterService.record_usage",
+                    new=AsyncMock(),
+                ),
+                patch(
                     "app.repositories.run_repository.RunRepository.create",
                     new=AsyncMock(return_value=SimpleNamespace(status="PENDING")),
                 ),
