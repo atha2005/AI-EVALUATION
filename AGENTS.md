@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-040` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/page.tsx`, `frontend/src/components/runs/RunHistoryTable.tsx` | `blocker`: `none` | `notes`: `Added the run history page with a v1 API-backed list, status/model/domain/decision filters, detail links, and loading/error/empty states.` 
 - `task_id`: `P3-039` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:03:01Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx`, `frontend/src/components/charts/TrustScoreGauge.tsx`, `frontend/src/components/charts/CategoryRadarChart.tsx`, `frontend/src/components/cards/KpiCard.tsx`, `frontend/src/components/runs/TopFailuresTable.tsx` | `blocker`: `none` | `notes`: `Built the run overview page with a reusable trust gauge, KPI cards, radar chart, policy and drift badges, and a top-failures table driven from typed run/report data.` 
 - `task_id`: `P3-038` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:58:46Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/layout.tsx`, `frontend/src/components/layout/sidebar.tsx`, `frontend/src/components/layout/topbar.tsx`, `frontend/src/app/(dashboard)/dashboard/page.tsx` | `blocker`: `none` | `notes`: `Added the authenticated dashboard shell with responsive sidebar/topbar navigation plus Clerk org and user controls.` 
 - `task_id`: `P3-037` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:55:33Z` | `files`: `AGENTS.md`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/lib/api.ts`, `frontend/src/lib/query-client.ts`, `frontend/src/lib/store.ts`, `frontend/src/app/providers.tsx`, `frontend/src/app/layout.tsx` | `blocker`: `none` | `notes`: `Added a typed frontend API client, Clerk-token injection, React Query app providers, and a Zustand store for run list/detail/progress state.` 
@@ -229,6 +230,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-040 run history page**
+
+P3-040 – Added `/runs` with a typed v1 API-backed run list, modular `RunHistoryTable`, filters for status, model, domain, and decision, direct links to `/runs/[run_id]`, and loading, empty, and error states. Verified with `cd frontend && npm run typecheck && npm run build`.
 
 **P3-039 overview page visualizations**
 
