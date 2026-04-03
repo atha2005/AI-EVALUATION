@@ -32,6 +32,7 @@ from api.routers import models as models_router
 from api.routers import stream as stream_router
 from api.routers import auth as auth_router
 from api.routers import api_keys as api_keys_router
+from api.routers import billing as billing_router
 from app.core.settings import settings
 
 
@@ -530,3 +531,4 @@ app.include_router(runs_router.router)
 app.include_router(models_router.router)
 app.include_router(auth_router.router)
 app.include_router(api_keys_router.router)
+app.include_router(billing_router.router)
