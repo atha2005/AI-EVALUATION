@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import AdversarialTab from "@/components/runs/AdversarialTab";
 import CategoryRadarChart from "@/components/charts/CategoryRadarChart";
 import TrustScoreGauge from "@/components/charts/TrustScoreGauge";
 import KpiCard from "@/components/cards/KpiCard";
@@ -251,11 +252,12 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
       />
     ),
     comparison: <ComparisonTab currentReport={report} currentRun={run} />,
-    adversarial: buildPlaceholder(
-      "Adversarial",
-      "Attack streams and failure taxonomy panels land in this tab.",
-      run,
-      report,
+    adversarial: (
+      <AdversarialTab
+        availableModels={[run.model_name]}
+        currentModelName={run.model_name}
+        report={report}
+      />
     ),
     policy: buildPlaceholder(
       "Policy & reports",
