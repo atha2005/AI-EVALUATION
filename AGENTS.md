@@ -175,6 +175,8 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Phase 3 Live Ledger
 
 ### Active Claims
+- `task_id`: `P3-053` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:23:57Z` | `files`: `AGENTS.md`, `app/adversarial/compound_generator.py`, `tests/unit/test_compound_generator.py` | `blocker`: `none` | `notes`: `Implemented the compound stress-test generator, added canonical payload parsing for embedded dimensions, and verified 4 unit tests plus compileall.`
+- `task_id`: `P3-052` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:20:00Z` | `files`: `app/tasks/adversarial_tasks.py`, `api/routers/adversarial.py`, `api/main.py`, `tests/integration/api/test_capability_profile_endpoint.py` | `blocker`: `none` | `notes`: `Celery capability-profile task, POST/GET adversarial endpoints, wired into FastAPI. 6 integration tests pass.`
 - `task_id`: `P3-051` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:10:00Z` | `files`: `app/adversarial/adaptive_engine.py`, `tests/unit/test_adaptive_difficulty_engine.py` | `blocker`: `none` | `notes`: `AdaptiveDifficultyEngine with 10-level table, binary search, memoisation, collapse-point detection, and human-readable interpretation. 18 unit tests pass.`
 - `task_id`: `P3-050` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:00:00Z` | `files`: `app/adversarial/__init__.py`, `app/adversarial/models.py`, `app/models/db_models.py`, `alembic/versions/0002_adversarial_tables.py`, `tests/unit/test_adversarial_models.py` | `blocker`: `none` | `notes`: `Added adversarial Pydantic models (CapabilityCeiling, CompoundTest, FailureClassification, ImprovementReport, CampaignReport, SensitivityMap) and five ORM tables with Alembic migration. 22 unit tests pass; migration runs on SQLite via existing integration test.`
 - `task_id`: `TRACK-E-FINAL` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md` | `blocker`: `none` | `notes`: `Completed Track E frontend dashboard workspaces P3-040 through P3-049 and re-ran the full frontend typecheck plus production build before closing the track.` 
@@ -241,6 +243,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-053 compound stress test generator**
+
+P3-053 – Added `app/adversarial/compound_generator.py` with the five compound adversarial test types, deterministic `mild` / `aggressive` / `maximum` battery generation, and a `CompoundCasePayload` that preserves canonical test-case fields alongside embedded dimensions and per-dimension criteria. Added `tests/unit/test_compound_generator.py` covering type coverage, exact count selection, payload parsing, and domain metadata propagation. Verified with `./.venv/bin/python -m pytest tests/unit/test_compound_generator.py -q` and `./.venv/bin/python -m compileall app/adversarial/compound_generator.py`.
 
 **Track E complete**
 
