@@ -128,6 +128,26 @@ class Organization(TimestampMixin, Base):
         cascade="all, delete-orphan",
         uselist=False,
     )
+    adversarial_profiles: Mapped[list["AdversarialCapabilityProfile"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    adversarial_campaigns: Mapped[list["AdversarialCampaign"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    adversarial_classifications: Mapped[list["AdversarialFailureClassification"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    adversarial_improvement_reports: Mapped[list["AdversarialImprovementReport"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    adversarial_sensitivity_maps: Mapped[list["AdversarialSensitivityMap"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
 
 
 class AIModel(TimestampMixin, Base):
@@ -669,6 +689,122 @@ class BillingSubscription(TimestampMixin, Base):
     organization: Mapped[Organization] = relationship(back_populates="billing_subscription")
 
 
+# ---------------------------------------------------------------------------
+# P3-050 – Adversarial Intelligence ORM entities
+# ---------------------------------------------------------------------------
+
+
+class AdversarialCapabilityProfile(TimestampMixin, Base):
+    """Persisted result of an adaptive capability-ceiling probe."""
+
+    __tablename__ = "adversarial_capability_profiles"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    domain: Mapped[str] = mapped_column(String(255), nullable=False)
+    ceiling_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    passing_rate_at_ceiling: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    passing_rate_above_ceiling: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_probes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    interpretation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    profile_data: Mapped[dict[str, Any]] = mapped_column(JSONVariant, default=dict, nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="adversarial_profiles")
+
+
+class AdversarialCampaign(TimestampMixin, Base):
+    """Persisted AutoAdversaryAgent campaign report."""
+
+    __tablename__ = "adversarial_campaigns"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    campaign_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, default=_generate_uuid)
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    total_rounds: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    total_attacks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    successful_attacks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    attack_success_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    campaign_data: Mapped[dict[str, Any]] = mapped_column(JSONVariant, default=dict, nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="adversarial_campaigns")
+
+
+class AdversarialFailureClassification(TimestampMixin, Base):
+    """Taxonomy label for a single adversarial failure event."""
+
+    __tablename__ = "adversarial_failure_classifications"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    result_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    failure_mode: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    llm_classified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    classification_data: Mapped[dict[str, Any]] = mapped_column(JSONVariant, default=dict, nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="adversarial_classifications")
+
+
+class AdversarialImprovementReport(TimestampMixin, Base):
+    """Persisted ImprovementPathlineGenerator output for a model/run."""
+
+    __tablename__ = "adversarial_improvement_reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    total_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    nl_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    report_data: Mapped[dict[str, Any]] = mapped_column(JSONVariant, default=dict, nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="adversarial_improvement_reports")
+
+
+class AdversarialSensitivityMap(TimestampMixin, Base):
+    """Persisted PromptSensitivityAnalyzer output for a prompt/model pair."""
+
+    __tablename__ = "adversarial_sensitivity_maps"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    prompt_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    brittleness_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    baseline_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    map_data: Mapped[dict[str, Any]] = mapped_column(JSONVariant, default=dict, nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="adversarial_sensitivity_maps")
+
+
 __all__ = [
     "Organization",
     "AIModel",
@@ -683,4 +819,9 @@ __all__ = [
     "APIKey",
     "UsageRecord",
     "BillingSubscription",
+    "AdversarialCapabilityProfile",
+    "AdversarialCampaign",
+    "AdversarialFailureClassification",
+    "AdversarialImprovementReport",
+    "AdversarialSensitivityMap",
 ]
