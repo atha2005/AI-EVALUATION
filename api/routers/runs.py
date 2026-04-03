@@ -1,4 +1,4 @@
-"""Run-related endpoints.
+"""Run-related endpoints backed by the Phase 3 database layer.
 
 Registers routes under /api/v1/runs:
   POST   /api/v1/runs                    — create run + enqueue Celery task
@@ -7,9 +7,6 @@ Registers routes under /api/v1/runs:
   GET    /api/v1/runs                    — paginated list (legacy + v1)
 
 Legacy /api/runs aliases are preserved as thin wrappers via _register().
-
-Note: org_id is read from the ``X-Org-Id`` header.  This is a placeholder
-until the Clerk-backed auth middleware (P3-013) replaces it.
 """
 
 from __future__ import annotations
@@ -19,46 +16,18 @@ import logging
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.deps import get_current_org
+from app.database import get_db
+from app.models.db_models import Organization
+from app.services.rbac import Role, require_org_permission
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["runs"])
-
-
-# ---------------------------------------------------------------------------
-# Dependencies
-# ---------------------------------------------------------------------------
-
-
-def get_org_id(x_org_id: str = Header(..., alias="X-Org-Id")) -> str:
-    """Extract verified org_id from request header.
-
-    TODO: Replace with Clerk JWT middleware once P3-013 is complete.
-    """
-    if not x_org_id or not x_org_id.strip():
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="X-Org-Id header is required",
-        )
-    return x_org_id.strip()
-
-
-async def get_db() -> Any:
-    """FastAPI dependency: yield an async DB session, or 503 when DB is off."""
-    try:
-        from app.database import get_db as _get_db
-        async for session in _get_db():
-            yield session
-    except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database not available: {exc}",
-        ) from exc
-
 
 # ---------------------------------------------------------------------------
 # Request / Response schemas
@@ -107,26 +76,20 @@ class ProgressResponse(BaseModel):
 )
 async def create_run(
     body: CreateRunRequest,
-    org_id: str = Depends(get_org_id),
+    current_org: Organization = Depends(get_current_org),
+    _: Role = Depends(require_org_permission("run:create")),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Create an EvalRun row and enqueue the Celery evaluation task.
 
     Returns immediately with the run_id and QUEUED status.
     """
-    from app.repositories.organization_repository import OrganizationRepository
     from app.repositories.run_repository import RunRepository
-
-    # Ensure the org exists; if not, create a stub (real orgs come from Clerk)
-    org_repo = OrganizationRepository(db)
-    org = await org_repo.get_by_id(org_id)
-    if org is None:
-        raise HTTPException(status_code=404, detail=f"Organization {org_id!r} not found")
 
     run_id = str(uuid.uuid4())
     run_repo = RunRepository(db)
     run = await run_repo.create(
-        org_id=org.id,
+        org_id=current_org.id,
         run_id=run_id,
         model_name=body.model_name,
         domain=body.domain,
@@ -141,7 +104,7 @@ async def create_run(
 
         run_evaluation_task.apply_async(
             kwargs={
-                "org_id": org.id,
+                "org_id": current_org.id,
                 "run_id": run_id,
                 "config": {
                     "model_type": body.model_type,
@@ -159,7 +122,7 @@ async def create_run(
         "run_id": run_id,
         "status": run.status,
         "queued": True,
-        "org_id": org.id,
+        "org_id": current_org.id,
     }
 
 
@@ -169,21 +132,17 @@ async def create_run(
 )
 async def get_run(
     run_id: str,
-    org_id: str = Depends(get_org_id),
+    current_org: Organization = Depends(get_current_org),
+    _: Role = Depends(require_org_permission("run:read")),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Return the current EvalRun record for *run_id*.
 
     Raises 404 when the run is not found for the caller's org.
     """
-    from app.repositories.organization_repository import OrganizationRepository
     from app.repositories.run_repository import RunRepository
 
-    org = await OrganizationRepository(db).get_by_id(org_id)
-    if org is None:
-        raise HTTPException(status_code=404, detail="Organization not found")
-
-    run = await RunRepository(db).get_by_run_id(org.id, run_id)
+    run = await RunRepository(db).get_by_run_id(current_org.id, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found")
 
@@ -206,7 +165,8 @@ async def get_run(
 )
 async def get_run_progress(
     run_id: str,
-    org_id: str = Depends(get_org_id),
+    current_org: Organization = Depends(get_current_org),
+    _: Role = Depends(require_org_permission("run:read")),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Return progress for *run_id* by merging DB state with the latest
@@ -214,14 +174,9 @@ async def get_run_progress(
 
     Falls back to DB-only data when Redis is not configured.
     """
-    from app.repositories.organization_repository import OrganizationRepository
     from app.repositories.run_repository import RunRepository
 
-    org = await OrganizationRepository(db).get_by_id(org_id)
-    if org is None:
-        raise HTTPException(status_code=404, detail="Organization not found")
-
-    run = await RunRepository(db).get_by_run_id(org.id, run_id)
+    run = await RunRepository(db).get_by_run_id(current_org.id, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found")
 
