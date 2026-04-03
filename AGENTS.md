@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `TRACK-E-FINAL` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md` | `blocker`: `none` | `notes`: `Completed Track E frontend dashboard workspaces P3-040 through P3-049 and re-ran the full frontend typecheck plus production build before closing the track.` 
 - `task_id`: `P3-049` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/hooks/useRunProgress.ts`, `frontend/src/components/runs/RunProgressPanel.tsx`, `frontend/src/app/(dashboard)/runs/page.tsx` | `blocker`: `none` | `notes`: `Added realtime run progress streaming with WebSocket plus polling fallback, retry handling, live progress UI, and automatic redirect to the completed run detail route.` 
 - `task_id`: `P3-048` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/suites/page.tsx`, `frontend/src/components/suites/SuiteBuilderWizard.tsx`, `frontend/src/components/suites/SuiteImportDropzone.tsx` | `blocker`: `none` | `notes`: `Added the interactive suite builder flow with local step persistence, cost/time previews, template-vs-AI mode support, and CSV/JSONL import placeholders.` 
 - `task_id`: `P3-047` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/models/page.tsx`, `frontend/src/app/(dashboard)/models/[model_id]/page.tsx`, `frontend/src/components/models/ModelRegistryTable.tsx`, `frontend/src/components/models/ModelCard.tsx` | `blocker`: `none` | `notes`: `Added model registry list and detail routes, registration/key-validation surfaces, history and comparison hooks, and upload placeholders using the existing leaderboard, status, and run APIs.` 
@@ -239,6 +240,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**Track E complete**
+
+Track E frontend tasks `P3-040` through `P3-049` are complete. Final verification reran `cd frontend && npm run typecheck && npm run build` after the last task so the full Track E Next.js surface was validated in one pass before the track completion commit.
 
 **P3-049 realtime run progress flow**
 
