@@ -7,6 +7,9 @@ result storage while preserving the canonical Pydantic schemas in
 ``app.core.schemas``.
 P3-010 adds governance-focused persistence for policy decisions,
 baseline tags, and tenant-scoped audit events.
+P3-011 adds multi-tenant access control and monetization entities:
+organization memberships, scoped API keys, per-org usage counters,
+and billing/subscription state.
 """
 
 from __future__ import annotations
@@ -16,10 +19,12 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     Float,
     ForeignKey,
+    Integer,
     JSON,
     String,
     Text,
@@ -106,6 +111,23 @@ class Organization(TimestampMixin, Base):
         back_populates="organization",
         cascade="all, delete-orphan",
     )
+    memberships: Mapped[list["Membership"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    api_keys: Mapped[list["APIKey"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    usage_records: Mapped[list["UsageRecord"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    billing_subscription: Mapped["BillingSubscription | None"] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
 
 
 class AIModel(TimestampMixin, Base):
@@ -144,6 +166,7 @@ class AIModel(TimestampMixin, Base):
         default=dict,
         nullable=False,
     )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     organization: Mapped[Organization] = relationship(back_populates="models")
     runs: Mapped[list["EvalRun"]] = relationship(back_populates="model")
@@ -167,11 +190,11 @@ class EvalRun(TimestampMixin, Base):
         index=True,
         nullable=False,
     )
-    model_id: Mapped[str] = mapped_column(
+    model_id: Mapped[str | None] = mapped_column(
         String(36),
-        ForeignKey("ai_models.id", ondelete="RESTRICT"),
+        ForeignKey("ai_models.id", ondelete="SET NULL"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
     run_id: Mapped[str] = mapped_column(
         String(64),
@@ -201,7 +224,6 @@ class EvalRun(TimestampMixin, Base):
         back_populates="run",
         cascade="all, delete-orphan",
     )
-    baselines: Mapped[list["Baseline"]] = relationship(back_populates="run")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="run")
 
 
@@ -250,7 +272,7 @@ class SuiteTestCase(TimestampMixin, Base):
     canonical schema class remains singular in ``app.core.schemas``.
     """
 
-    __tablename__ = "test_cases"
+    __tablename__ = "suite_test_cases"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
     org_id: Mapped[str] = mapped_column(
@@ -310,48 +332,48 @@ class EvalResult(TimestampMixin, Base):
         index=True,
         nullable=False,
     )
-    suite_id: Mapped[str] = mapped_column(
+    suite_id: Mapped[str | None] = mapped_column(
         String(36),
-        ForeignKey("test_suites.id", ondelete="CASCADE"),
+        ForeignKey("test_suites.id", ondelete="SET NULL"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
-    test_case_id: Mapped[str] = mapped_column(
+    test_case_id: Mapped[str | None] = mapped_column(
         String(36),
-        ForeignKey("test_cases.id", ondelete="CASCADE"),
+        ForeignKey("suite_test_cases.id", ondelete="SET NULL"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     expected: Mapped[str | None] = mapped_column(Text, nullable=True)
     response_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    category: Mapped[str] = mapped_column(String(50), nullable=False)
-    risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
-    metric: Mapped[str] = mapped_column(String(50), nullable=False)
-    score: Mapped[float] = mapped_column(Float, nullable=False)
-    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    risk_level: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    metric: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     signals: Mapped[dict[str, Any]] = mapped_column(
         JSONVariant,
         default=dict,
         nullable=False,
     )
-    evaluated_by: Mapped[str] = mapped_column(String(32), nullable=False, default="heuristic")
+    evaluated_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     judge_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    judge_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    judge_response: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    judge_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    judge_response: Mapped[str | None] = mapped_column(Text, nullable=True)
     judge_metadata: Mapped[dict[str, Any]] = mapped_column(
         JSONVariant,
         default=dict,
         nullable=False,
     )
-    latency_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     organization: Mapped[Organization] = relationship(back_populates="results")
     run: Mapped[EvalRun] = relationship(back_populates="results")
-    suite: Mapped[TestSuite] = relationship(back_populates="results")
-    test_case: Mapped[SuiteTestCase] = relationship(back_populates="results")
+    suite: Mapped["TestSuite | None"] = relationship(back_populates="results")
+    test_case: Mapped["SuiteTestCase | None"] = relationship(back_populates="results")
 
 
 class PolicyDecision(TimestampMixin, Base):
@@ -375,36 +397,28 @@ class PolicyDecision(TimestampMixin, Base):
         index=True,
         nullable=False,
     )
-    model_id: Mapped[str] = mapped_column(
+    model_id: Mapped[str | None] = mapped_column(
         String(36),
-        ForeignKey("ai_models.id", ondelete="RESTRICT"),
+        ForeignKey("ai_models.id", ondelete="SET NULL"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
     run_id: Mapped[str] = mapped_column(String(64), nullable=False)
     model_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    ruleset_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    ruleset_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    gate_results: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant,
+        default=dict,
+        nullable=False,
+    )
     metrics: Mapped[dict[str, Any]] = mapped_column(
         JSONVariant,
         default=dict,
         nullable=False,
     )
-    gate_results: Mapped[list[dict[str, Any]]] = mapped_column(
-        JSONVariant,
-        default=list,
-        nullable=False,
-    )
-    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    decided_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=_utc_now,
-        nullable=False,
-    )
 
     organization: Mapped[Organization] = relationship(back_populates="policy_decisions")
-    model: Mapped[AIModel] = relationship(back_populates="policy_decisions")
+    model: Mapped["AIModel | None"] = relationship(back_populates="policy_decisions")
     run: Mapped[EvalRun] = relationship(back_populates="policy_decisions")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="policy_decision")
 
@@ -424,36 +438,24 @@ class Baseline(TimestampMixin, Base):
         index=True,
         nullable=False,
     )
-    eval_run_id: Mapped[str] = mapped_column(
+    model_id: Mapped[str | None] = mapped_column(
         String(36),
-        ForeignKey("eval_runs.id", ondelete="RESTRICT"),
+        ForeignKey("ai_models.id", ondelete="SET NULL"),
         index=True,
-        nullable=False,
-    )
-    model_id: Mapped[str] = mapped_column(
-        String(36),
-        ForeignKey("ai_models.id", ondelete="RESTRICT"),
-        index=True,
-        nullable=False,
+        nullable=True,
     )
     run_id: Mapped[str] = mapped_column(String(64), nullable=False)
     model_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    set_by: Mapped[str] = mapped_column(String(255), nullable=False, default="system")
-    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    set_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     metrics: Mapped[dict[str, Any]] = mapped_column(
         JSONVariant,
         default=dict,
         nullable=False,
     )
-    set_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=_utc_now,
-        nullable=False,
-    )
 
     organization: Mapped[Organization] = relationship(back_populates="baselines")
-    model: Mapped[AIModel] = relationship(back_populates="baselines")
-    run: Mapped[EvalRun] = relationship(back_populates="baselines")
+    model: Mapped["AIModel | None"] = relationship(back_populates="baselines")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="baseline")
 
 
@@ -516,6 +518,155 @@ class AuditLog(TimestampMixin, Base):
     policy_decision: Mapped[PolicyDecision | None] = relationship(back_populates="audit_logs")
     baseline: Mapped[Baseline | None] = relationship(back_populates="audit_logs")
 
+# ---------------------------------------------------------------------------
+# P3-011 – Membership, API key, usage, and billing entities
+# ---------------------------------------------------------------------------
+
+
+class Membership(TimestampMixin, Base):
+    """Organisation membership for a Clerk user.
+
+    Roles are stored as plain strings so the application layer can define
+    and evolve the role vocabulary (e.g. ``owner``, ``admin``, ``member``).
+    """
+
+    __tablename__ = "memberships"
+    __table_args__ = (
+        UniqueConstraint("org_id", "user_id", name="uq_membership_org_user"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=_generate_uuid
+    )
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(255), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(50), nullable=False, default="member")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    organization: Mapped[Organization] = relationship(back_populates="memberships")
+
+
+class APIKey(TimestampMixin, Base):
+    """Scoped, hashed API key for programmatic access.
+
+    The raw secret is never stored.  Only a bcrypt hash of the key is
+    persisted so even a database dump cannot recover the original value.
+    """
+
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=_generate_uuid
+    )
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    key_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    scopes: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant, default=dict, nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    request_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    organization: Mapped[Organization] = relationship(back_populates="api_keys")
+
+
+class UsageRecord(TimestampMixin, Base):
+    """Cumulative usage counters per organisation, reset on billing cycle.
+
+    Counters are append-safe integers so concurrent increments can be done
+    with an atomic ``UPDATE … SET counter = counter + n`` without a
+    read-modify-write cycle.
+    """
+
+    __tablename__ = "usage_records"
+    __table_args__ = (
+        UniqueConstraint("org_id", "billing_period", name="uq_usage_org_period"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=_generate_uuid
+    )
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    billing_period: Mapped[str] = mapped_column(
+        String(20), nullable=False, comment="ISO month: YYYY-MM"
+    )
+    eval_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    test_cases_executed: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0
+    )
+    api_requests: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    llm_tokens_consumed: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0
+    )
+
+    organization: Mapped[Organization] = relationship(back_populates="usage_records")
+
+
+class BillingSubscription(TimestampMixin, Base):
+    """Billing and subscription state for an organisation.
+
+    Plan identifiers and external payment-provider references are plain
+    strings so the application is not locked to a specific billing vendor.
+    Raw payment credentials are never stored here.
+    """
+
+    __tablename__ = "billing_subscriptions"
+    __table_args__ = (
+        UniqueConstraint("org_id", name="uq_billing_org"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=_generate_uuid
+    )
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    plan: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="free",
+        comment="Plan identifier: free, pro, enterprise"
+    )
+    status: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="active",
+        comment="active, past_due, cancelled, trialing"
+    )
+    provider: Mapped[str | None] = mapped_column(
+        String(50), nullable=True, comment="e.g. stripe"
+    )
+    external_subscription_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    external_customer_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    current_period_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    plan_limits: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant, default=dict, nullable=False,
+        comment="Encoded limit overrides for this subscription"
+    )
+
+    organization: Mapped[Organization] = relationship(back_populates="billing_subscription")
+
+
 __all__ = [
     "Organization",
     "AIModel",
@@ -526,4 +677,8 @@ __all__ = [
     "PolicyDecision",
     "Baseline",
     "AuditLog",
+    "Membership",
+    "APIKey",
+    "UsageRecord",
+    "BillingSubscription",
 ]
