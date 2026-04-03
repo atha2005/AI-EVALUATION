@@ -175,6 +175,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Phase 3 Live Ledger
 
 ### Active Claims
+- `task_id`: `P3-056` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:33:40Z` | `files`: `AGENTS.md`, `app/adversarial/auto_adversary.py`, `tests/integration/adversarial/test_auto_adversary.py` | `blocker`: `none` | `notes`: `Implemented iterative adversarial campaigns with mutation, taxonomy-backed failure classification, defense recommendations, and verified 3 integration tests plus compileall.`
 - `task_id`: `P3-055` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:32:06Z` | `files`: `AGENTS.md`, `app/adversarial/improvement_engine.py`, `tests/unit/test_improvement_engine.py` | `blocker`: `none` | `notes`: `Implemented grouped failure ranking, encoded pathlines for all eight failure modes, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-054` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:28:13Z` | `files`: `AGENTS.md`, `app/adversarial/failure_taxonomy.py`, `tests/unit/test_failure_taxonomy.py` | `blocker`: `none` | `notes`: `Implemented the failure taxonomy engine with signal-driven classification, ambiguous-case fallback handling, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-053` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:23:57Z` | `files`: `AGENTS.md`, `app/adversarial/compound_generator.py`, `tests/unit/test_compound_generator.py` | `blocker`: `none` | `notes`: `Implemented the compound stress-test generator, added canonical payload parsing for embedded dimensions, and verified 4 unit tests plus compileall.`
@@ -245,6 +246,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-056 auto adversary agent**
+
+P3-056 – Added `app/adversarial/auto_adversary.py` with a seed attack library per category, iterative mutation of successful attacks across rounds, taxonomy classification for successful attacks, and defense recommendations derived from the improvement engine. Added `tests/integration/adversarial/test_auto_adversary.py` covering campaign structure, round-to-round mutation behavior, and report generation with taxonomy summaries and defenses. Verified with `./.venv/bin/python -m pytest tests/integration/adversarial/test_auto_adversary.py -q` and `./.venv/bin/python -m compileall app/adversarial/auto_adversary.py`.
 
 **P3-055 improvement pathline generator**
 
