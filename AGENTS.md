@@ -175,6 +175,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Phase 3 Live Ledger
 
 ### Active Claims
+- `task_id`: `P3-058` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:37:22Z` | `files`: `AGENTS.md`, `api/routers/adversarial.py`, `app/repositories/adversarial_repository.py`, `tests/integration/api/test_adversarial_report_endpoints.py` | `blocker`: `none` | `notes`: `Implemented adversarial artifact repository methods, added reusable run/model report endpoints, and verified 2 integration tests covering persisted report payload round-trips.`
 - `task_id`: `P3-057` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:35:14Z` | `files`: `AGENTS.md`, `app/adversarial/sensitivity_analyzer.py`, `tests/unit/test_sensitivity_analyzer.py` | `blocker`: `none` | `notes`: `Implemented token-level brittleness scoring, token removal and synonym substitution analysis, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-056` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:33:40Z` | `files`: `AGENTS.md`, `app/adversarial/auto_adversary.py`, `tests/integration/adversarial/test_auto_adversary.py` | `blocker`: `none` | `notes`: `Implemented iterative adversarial campaigns with mutation, taxonomy-backed failure classification, defense recommendations, and verified 3 integration tests plus compileall.`
 - `task_id`: `P3-055` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:32:06Z` | `files`: `AGENTS.md`, `app/adversarial/improvement_engine.py`, `tests/unit/test_improvement_engine.py` | `blocker`: `none` | `notes`: `Implemented grouped failure ranking, encoded pathlines for all eight failure modes, and verified 4 unit tests plus compileall.`
@@ -247,6 +248,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-058 adversarial artifact persistence and endpoints**
+
+P3-058 – Added `app/repositories/adversarial_repository.py` with org-scoped retrieval helpers for capability profiles, campaigns, classifications, improvement reports, sensitivity maps, and aggregate run/model reports. Updated `api/routers/adversarial.py` to use the repository layer and expose reusable run-scoped and model-scoped adversarial report endpoints alongside the existing artifact routes. Added `tests/integration/api/test_adversarial_report_endpoints.py` covering stored run-report and model-report payload round-trips through the API surface. Verified with `./.venv/bin/python -m pytest tests/integration/api/test_adversarial_report_endpoints.py -q`, including retrieval of stored adversarial report payloads and direct equality checks against the persisted fixture data.
 
 **P3-057 prompt sensitivity analyzer**
 
