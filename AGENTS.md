@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-044` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/ComparisonTab.tsx`, `frontend/src/components/charts/CostQualityScatter.tsx`, `frontend/src/components/tables/MetricDeltaTable.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the comparison workspace with backend-driven target selection, radar overlays, category winner badges, metric deltas, a cost-vs-quality scatter plot, and an adjacent page integration.` 
 - `task_id`: `P3-043` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/TrendsTab.tsx`, `frontend/src/components/charts/MetricTimeSeries.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the historical trends workspace with multi-model overlays, metric visibility toggles, baseline and regression markers, drift overlays, and a minimal page integration.` 
 - `task_id`: `P3-042` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/TestResultsTab.tsx`, `frontend/src/components/tables/ResultsTable.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the expandable test-results workspace with presets, sorting, filters, and API-backed JSON/CSV exports, then wired it into the run detail shell.` 
 - `task_id`: `P3-041` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx`, `frontend/src/components/runs/RunDetailTabs.tsx` | `blocker`: `none` | `notes`: `Refactored the run detail page into a shared workspace shell with URL-persisted tabs, single-fetch data fan-out, and clean invalid-run handling.` 
@@ -233,6 +234,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-044 comparison tab**
+
+P3-044 – Added `ComparisonTab`, `CostQualityScatter`, and `MetricDeltaTable` with backend-driven comparison target selection, radar overlays, category winner badges, colored delta rows, and a scatter plot fed from backend summary metrics. Verified with `cd frontend && npm run typecheck && npm run build`.
 
 **P3-043 trends tab**
 

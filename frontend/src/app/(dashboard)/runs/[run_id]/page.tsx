@@ -9,6 +9,7 @@ import RunDetailTabs, {
   type RunDetailTabId,
   type RunDetailTabPanels,
 } from "@/components/runs/RunDetailTabs";
+import ComparisonTab from "@/components/runs/ComparisonTab";
 import TestResultsTab from "@/components/runs/TestResultsTab";
 import TrendsTab from "@/components/runs/TrendsTab";
 import TopFailuresTable from "@/components/runs/TopFailuresTable";
@@ -249,12 +250,7 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
         )}
       />
     ),
-    comparison: buildPlaceholder(
-      "Comparison",
-      "Cross-run and cross-model comparison panels land in this tab.",
-      run,
-      report,
-    ),
+    comparison: <ComparisonTab currentReport={report} currentRun={run} />,
     adversarial: buildPlaceholder(
       "Adversarial",
       "Attack streams and failure taxonomy panels land in this tab.",
