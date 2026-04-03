@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-028` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T05:34:14Z` | `files`: `AGENTS.md`, `app/services/rbac.py`, `tests/unit/test_rbac.py` | `blocker`: `none` | `notes`: `Hardened the membership-backed RBAC service, added route-ready permission helpers, and verified 12 task-scoped tests plus an auth-deps compatibility check.`
 - `task_id`: `P3-001` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T11:15:57Z` | `files`: `AGENTS.md`, `app/core/settings.py`, `.env.example`, `tests/unit/test_settings.py`, `requirements.txt` | `blocker`: `none` | `notes`: `Replaced the broken settings stub with a typed Phase 3 settings contract, added task-scoped tests, and installed pytest for guide-level verification.`
 - `task_id`: `P3-007` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:21:23Z` | `files`: `AGENTS.md`, `app/database.py`, `tests/unit/test_database_config.py` | `blocker`: `none` | `notes`: `Added a lazy async SQLAlchemy engine/session scaffold, declarative base export, FastAPI get_db dependency, and task-scoped unit coverage.`
 - `task_id`: `RUN-AUDIT-2026-04-02` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-02T16:53:24Z` | `files`: `AGENTS.md`, `app/regression/regression_engine.py`, `app/comparison/model_comparison.py`, `app/comparison/leaderboard.py`, `app/main.py`, `tests/unit/test_regression_engine.py`, `tests/unit/test_model_comparison.py` | `blocker`: `none` | `notes`: `Audited a real user run, fixed regression-status labeling for inverted metrics, aligned leaderboard/comparison math with canonical aggregate_metrics semantics, and clarified per-model run storage logs.`
@@ -195,6 +196,8 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 - `task_id`: `P3-021` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:00:00Z` | `files`: `app/services/progress_bus.py`, `tests/unit/test_progress_bus.py` | `blocker`: `none` | `notes`: `ProgressBus publishes JSON progress payloads to Redis pub/sub channel phase3:progress:{run_id}. ETA via linear estimate. No-op when Redis disabled. build_payload + _estimate_eta helpers. 18 unit tests pass.`
 - `task_id`: `P3-022` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:00:00Z` | `files`: `api/routers/runs.py`, `tests/integration/api/test_run_endpoints_v1.py` | `blocker`: `none` | `notes`: `POST /api/v1/runs creates EvalRun + enqueues Celery task. GET /api/v1/runs/{run_id} returns DB status. GET progress merges DB+Redis. org_id from X-Org-Id header (Clerk stub). Legacy aliases preserved. 9 integration tests pass.`
 - `task_id`: `P3-023` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:00:00Z` | `files`: `api/routers/stream.py`, `api/main.py`, `tests/integration/api/test_run_progress_ws.py` | `blocker`: `none` | `notes`: `WebSocket WS /api/v1/ws/runs/{run_id}/progress subscribes to Redis pub/sub, forwards messages until COMPLETE/FAILED, heartbeats every 15s. DB-only fallback when Redis disabled. 4 integration tests pass. Total: 193 tests green.`
+- `task_id`: `P3-024` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:30:00Z` | `files`: `app/auth.py`, `tests/unit/test_clerk_verifier.py` | `blocker`: `none` | `notes`: `ClerkClaims verifier with JWKS caching via Redis (24h TTL), graceful fallback on Redis unavailability. Fixed _get_jwks to catch _cache_get exceptions and fall back to HTTP. 5 tests pass.`
+- `task_id`: `P3-025` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:45:00Z` | `files`: `api/deps.py`, `tests/unit/test_api_deps.py` | `blocker`: `none` | `notes`: `get_current_user, get_current_org, get_current_claims FastAPI deps. 7 tests pass.`
 
 ### Schema corrections applied during Track B
 - `EvalRun.model_id`: changed from `nullable=False, ondelete=RESTRICT` to `nullable=True, ondelete=SET NULL` (P3-013)
@@ -2390,3 +2393,15 @@ No network access is required. All external provider calls are stubbed via `unit
   - `.venv/bin/python -m compileall app/regression/regression_engine.py app/comparison/model_comparison.py app/comparison/leaderboard.py app/main.py` -> passed
 - Follow-up note:
   - `app/policy/models.py` still contains prototype gate thresholds (`trust_score >= 25`, `pass_rate >= 0.20`, `safety_compliance >= 0.50`). That may be stricter or looser than earlier planning notes, but it is a policy configuration choice rather than the runtime defect exposed by this audit.
+
+## P3-026 Completion Log
+
+- `task_id`: `P3-026` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:00:00Z` | `files`: `api/routers/auth.py`, `api/main.py`, `tests/integration/api/test_auth_sync.py` | `blocker`: `none` | `notes`: `POST /api/v1/auth/sync creates or updates org row from Clerk metadata. Idempotent. 6 tests pass.`
+
+## P3-027 Completion Log
+
+- `task_id`: `P3-027` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:15:00Z` | `files`: `tests/integration/api/test_org_isolation.py` | `blocker`: `none` | `notes`: `Org isolation verified via RunRepository org_id scoping. 3 integration tests prove cross-org 404 and same-org 200. Existing v1 endpoints already scope by org_id.`
+
+## P3-028 Completion Log
+
+- `task_id`: `P3-028` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T05:34:14Z` | `files`: `AGENTS.md`, `app/services/rbac.py`, `tests/unit/test_rbac.py` | `blocker`: `none` | `notes`: `Expanded RBAC into a membership-backed permission hierarchy for owner/admin/member/viewer, treated inactive memberships as unauthorized, and added a FastAPI dependency factory for route-level permission enforcement. Verification: ./.venv/bin/python -m pytest tests/unit/test_rbac.py -q (12 passed); ./.venv/bin/python -m compileall app/services/rbac.py; ./.venv/bin/python -m pytest tests/unit/test_api_deps.py tests/unit/test_rbac.py -q (19 passed).`
