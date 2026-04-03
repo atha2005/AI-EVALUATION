@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-035` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:26:14Z` | `files`: `AGENTS.md`, `frontend/package.json`, `frontend/next.config.js`, `frontend/tsconfig.json`, `frontend/postcss.config.mjs`, `frontend/next-env.d.ts`, `frontend/src/app/layout.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/dashboard/page.tsx`, `frontend/src/styles/globals.css`, `frontend/legacy-static/index.html` | `blocker`: `none` | `notes`: `Replaced the static frontend with a Next.js 14 App Router scaffold, preserved the legacy single-page UI, and verified typecheck plus production build.` 
 - `task_id`: `P3-034` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T06:51:45Z` | `files`: `AGENTS.md`, `api/routers/billing.py`, `app/services/billing.py`, `tests/integration/api/test_billing_webhook.py`, `api/main.py`, `app/repositories/billing_repository.py` | `blocker`: `none` | `notes`: `Added Stripe webhook verification plus billing-state synchronization for subscription create, update, delete, and payment-failed events.` 
 - `task_id`: `P3-033` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T06:22:19Z` | `files`: `AGENTS.md`, `app/services/usage_meter.py`, `app/models/db_models.py`, `app/repositories/usage_repository.py`, `app/repositories/billing_repository.py`, `app/services/api_keys.py`, `api/deps.py`, `api/routers/runs.py`, `app/tasks/eval_tasks.py`, `app/services/evaluation_runner.py`, `alembic/versions/0001_initial_schema.py`, `tests/unit/test_usage_meter.py`, `tests/unit/test_api_keys.py`, `tests/unit/test_db_models_access.py`, `tests/unit/test_access_repositories.py`, `tests/integration/api/test_plan_limits.py` | `blocker`: `none` | `notes`: `Added plan-aware usage metering and 402 quota enforcement across run creation, machine auth, and async run execution.` 
 - `task_id`: `P3-032` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T06:14:43Z` | `files`: `AGENTS.md`, `app/services/rate_limit.py`, `api/deps.py`, `tests/unit/test_rate_limit.py` | `blocker`: `none` | `notes`: `Added a Redis-backed token bucket limiter plus a machine API-key dependency that verifies the key, resolves the org plan, and raises 429 responses with Retry-After hints when the bucket is empty.` 
@@ -224,6 +225,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-035 Next.js frontend scaffold**
+
+P3-035 – Replaced the static `frontend/` app with a Next.js 14 App Router scaffold using TypeScript, Tailwind-ready global styles, and a `src/` layout. Preserved the previous single-file UI at `frontend/legacy-static/index.html`, added a scaffold home page plus `/dashboard` placeholder target, and verified the frontend with `cd frontend && npm install` plus `cd frontend && npm run typecheck && npm run build`.
 
 **Track C P3-018 through P3-020 complete**
 
