@@ -10,6 +10,7 @@ import RunDetailTabs, {
   type RunDetailTabPanels,
 } from "@/components/runs/RunDetailTabs";
 import TestResultsTab from "@/components/runs/TestResultsTab";
+import TrendsTab from "@/components/runs/TrendsTab";
 import TopFailuresTable from "@/components/runs/TopFailuresTable";
 import {
   ApiClientError,
@@ -35,6 +36,10 @@ type FailureRecord = {
 
 function asNumber(value: unknown, fallback = 0) {
   return typeof value === "number" ? value : fallback;
+}
+
+function asString(value: unknown, fallback = "") {
+  return typeof value === "string" ? value : fallback;
 }
 
 function normalisePercentage(value: number) {
@@ -231,11 +236,18 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
       </section>
     ),
     results: <TestResultsTab results={reportResults} runId={run.run_id} />,
-    trends: buildPlaceholder(
-      "Trends",
-      "Metric history, regression drift, and trajectory views land here.",
-      run,
-      report,
+    trends: (
+      <TrendsTab
+        currentMetrics={run.metrics}
+        currentModelName={run.model_name}
+        currentRunId={run.run_id}
+        driftSeverity={asString(
+          (report as ReportSummary & {
+            drift_analysis?: { overall_severity?: string };
+          }).drift_analysis?.overall_severity,
+          "none",
+        )}
+      />
     ),
     comparison: buildPlaceholder(
       "Comparison",
