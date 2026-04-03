@@ -29,6 +29,7 @@ from api.config import check_available_providers
 from api.routers import health as health_router
 from api.routers import runs as runs_router
 from api.routers import models as models_router
+from api.routers import stream as stream_router
 from app.core.settings import settings
 
 
@@ -48,6 +49,8 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR), check_dir=False), 
 
 # Mount the health router immediately (no handler dependencies).
 app.include_router(health_router.router)
+# Mount the WebSocket stream router.
+app.include_router(stream_router.router)
 
 logger = logging.getLogger(__name__)
 
