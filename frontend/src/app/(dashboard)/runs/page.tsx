@@ -1,15 +1,34 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { useQuery } from "@tanstack/react-query";
+import { useOrganization } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 
 import RunHistoryTable from "@/components/runs/RunHistoryTable";
+import RunProgressPanel from "@/components/runs/RunProgressPanel";
+import useRunProgress from "@/hooks/useRunProgress";
 import { apiClient } from "@/lib/api";
 
 export default function RunsPage() {
+  const router = useRouter();
+  const { organization } = useOrganization();
   const runsQuery = useQuery({
     queryKey: ["runs", "history"],
     queryFn: () => apiClient.listRuns(),
   });
+  const activeRun =
+    runsQuery.data?.find(
+      (run) => run.status !== "complete" && run.status !== "failed",
+    ) ?? null;
+  const progressState = useRunProgress(activeRun?.run_id, organization?.id);
+
+  useEffect(() => {
+    if (progressState.progress?.status === "complete") {
+      router.replace(`/runs/${progressState.progress.run_id}`);
+    }
+  }, [progressState.progress, router]);
 
   return (
     <section className="grid gap-6">
@@ -37,6 +56,14 @@ export default function RunsPage() {
         <div className="rounded-3xl border border-rose-400/20 bg-rose-400/10 p-8 text-sm text-rose-100">
           Unable to load the run history. Refresh once the API is reachable.
         </div>
+      ) : null}
+
+      {progressState.progress ? (
+        <RunProgressPanel
+          connectionState={progressState.connectionState}
+          progress={progressState.progress}
+          retryCount={progressState.retryCount}
+        />
       ) : null}
 
       {runsQuery.data ? <RunHistoryTable runs={runsQuery.data} /> : null}
