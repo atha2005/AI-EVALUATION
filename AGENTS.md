@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-048` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/suites/page.tsx`, `frontend/src/components/suites/SuiteBuilderWizard.tsx`, `frontend/src/components/suites/SuiteImportDropzone.tsx` | `blocker`: `none` | `notes`: `Added the interactive suite builder flow with local step persistence, cost/time previews, template-vs-AI mode support, and CSV/JSONL import placeholders.` 
 - `task_id`: `P3-047` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/models/page.tsx`, `frontend/src/app/(dashboard)/models/[model_id]/page.tsx`, `frontend/src/components/models/ModelRegistryTable.tsx`, `frontend/src/components/models/ModelCard.tsx` | `blocker`: `none` | `notes`: `Added model registry list and detail routes, registration/key-validation surfaces, history and comparison hooks, and upload placeholders using the existing leaderboard, status, and run APIs.` 
 - `task_id`: `P3-046` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/PolicyReportsTab.tsx`, `frontend/src/components/tables/GateResultsTable.tsx`, `frontend/src/components/runs/ApprovalForm.tsx`, `frontend/src/components/runs/AuditLogPanel.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the governance workspace with gate results, approval request UI, audit export panel, RBAC-aware approval checks, and an adjacent page integration.` 
 - `task_id`: `P3-045` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/components/runs/AdversarialTab.tsx`, `frontend/src/components/adversarial/AttackStream.tsx`, `frontend/src/components/adversarial/FailureTaxonomyTree.tsx`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx` | `blocker`: `none` | `notes`: `Added the adversarial workspace shell with launcher form state, attack stream, success-rate meter, taxonomy tree, heatmap placeholder, and a minimal page integration.` 
@@ -237,6 +238,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-048 suite builder pages**
+
+P3-048 – Added `/suites` with a four-step interactive builder, persisted wizard state, cost/time previews, template and AI-generated suite modes, and CSV/JSONL import placeholders with mapping feedback. Verified with `cd frontend && npm run typecheck && npm run build`.
 
 **P3-047 model registry pages**
 
