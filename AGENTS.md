@@ -175,6 +175,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Phase 3 Live Ledger
 
 ### Active Claims
+- `task_id`: `P3-054` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:28:13Z` | `files`: `AGENTS.md`, `app/adversarial/failure_taxonomy.py`, `tests/unit/test_failure_taxonomy.py` | `blocker`: `none` | `notes`: `Implemented the failure taxonomy engine with signal-driven classification, ambiguous-case fallback handling, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-053` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T11:23:57Z` | `files`: `AGENTS.md`, `app/adversarial/compound_generator.py`, `tests/unit/test_compound_generator.py` | `blocker`: `none` | `notes`: `Implemented the compound stress-test generator, added canonical payload parsing for embedded dimensions, and verified 4 unit tests plus compileall.`
 - `task_id`: `P3-052` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:20:00Z` | `files`: `app/tasks/adversarial_tasks.py`, `api/routers/adversarial.py`, `api/main.py`, `tests/integration/api/test_capability_profile_endpoint.py` | `blocker`: `none` | `notes`: `Celery capability-profile task, POST/GET adversarial endpoints, wired into FastAPI. 6 integration tests pass.`
 - `task_id`: `P3-051` | `owner`: `Claude` | `status`: `COMPLETE` | `started_at`: `2026-04-03T12:10:00Z` | `files`: `app/adversarial/adaptive_engine.py`, `tests/unit/test_adaptive_difficulty_engine.py` | `blocker`: `none` | `notes`: `AdaptiveDifficultyEngine with 10-level table, binary search, memoisation, collapse-point detection, and human-readable interpretation. 18 unit tests pass.`
@@ -243,6 +244,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-054 failure taxonomy engine**
+
+P3-054 – Added `app/adversarial/failure_taxonomy.py` with eight failure-mode rules, structured signal matching, and an ambiguous-case fallback classifier path that returns `FailureClassification` payloads. Added `tests/unit/test_failure_taxonomy.py` covering direct signal mapping, context-loss detection, fallback selection for ambiguous failures, and fallback behavior for unmatched signals. Verified with `./.venv/bin/python -m pytest tests/unit/test_failure_taxonomy.py -q` and `./.venv/bin/python -m compileall app/adversarial/failure_taxonomy.py`.
 
 **P3-053 compound stress test generator**
 
