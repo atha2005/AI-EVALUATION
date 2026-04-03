@@ -5,8 +5,17 @@ import { useQuery } from "@tanstack/react-query";
 import CategoryRadarChart from "@/components/charts/CategoryRadarChart";
 import TrustScoreGauge from "@/components/charts/TrustScoreGauge";
 import KpiCard from "@/components/cards/KpiCard";
+import RunDetailTabs, {
+  type RunDetailTabId,
+  type RunDetailTabPanels,
+} from "@/components/runs/RunDetailTabs";
 import TopFailuresTable from "@/components/runs/TopFailuresTable";
-import { apiClient, type ReportSummary, type RunDetail } from "@/lib/api";
+import {
+  ApiClientError,
+  apiClient,
+  type ReportSummary,
+  type RunDetail,
+} from "@/lib/api";
 import { queryKeys } from "@/lib/query-client";
 
 type RunDetailPageProps = {
@@ -80,6 +89,56 @@ function getDriftFlag(run: RunDetail, report: ReportSummary) {
   return Boolean(riskAnalysis.drift_detected);
 }
 
+function buildPlaceholder(
+  title: string,
+  summary: string,
+  run: RunDetail,
+  report: ReportSummary,
+) {
+  const recommendation =
+    report.recommendation ??
+    "The tab shell is ready for the task-specific implementation.";
+
+  return (
+    <section className="grid gap-4">
+      <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
+        <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
+          {title}
+        </p>
+        <h2 className="mt-3 text-2xl font-semibold text-white">{summary}</h2>
+        <p className="mt-2 max-w-3xl text-sm text-slate-400">
+          {run.model_name} · {run.run_id} · {recommendation}
+        </p>
+      </div>
+      <div className="rounded-3xl border border-dashed border-white/15 bg-slate-950/40 p-8 text-sm text-slate-400">
+        Tab-specific modules will render here while the shared run frame,
+        routing, and data fan-out remain stable.
+      </div>
+    </section>
+  );
+}
+
+function getNotFoundState(runId: string) {
+  return (
+    <section className="rounded-3xl border border-amber-300/20 bg-amber-300/10 p-8 text-amber-100">
+      Run <span className="font-semibold">{runId}</span> was not found for this
+      organization.
+    </section>
+  );
+}
+
+function getErrorState() {
+  return (
+    <section className="rounded-3xl border border-rose-400/20 bg-rose-400/10 p-8 text-rose-100">
+      Unable to load the run workspace. Refresh once the backend is reachable.
+    </section>
+  );
+}
+
+function isNotFoundError(error: unknown) {
+  return error instanceof ApiClientError && error.status === 404;
+}
+
 export default function RunDetailPage({ params }: RunDetailPageProps) {
   const runQuery = useQuery({
     queryKey: queryKeys.runDetail(params.run_id),
@@ -93,22 +152,20 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
 
   if (runQuery.isLoading || reportQuery.isLoading) {
     return (
-      <section className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <div className="h-80 animate-pulse rounded-3xl bg-white/[0.05]" />
-        <div className="grid gap-6">
-          <div className="h-40 animate-pulse rounded-3xl bg-white/[0.05]" />
-          <div className="h-72 animate-pulse rounded-3xl bg-white/[0.05]" />
-        </div>
+      <section className="grid gap-6">
+        <div className="h-32 animate-pulse rounded-3xl bg-white/[0.05]" />
+        <div className="h-16 animate-pulse rounded-3xl bg-white/[0.05]" />
+        <div className="h-[28rem] animate-pulse rounded-3xl bg-white/[0.05]" />
       </section>
     );
   }
 
+  if (isNotFoundError(runQuery.error) || isNotFoundError(reportQuery.error)) {
+    return getNotFoundState(params.run_id);
+  }
+
   if (runQuery.error || reportQuery.error || !runQuery.data || !reportQuery.data) {
-    return (
-      <section className="rounded-3xl border border-rose-400/20 bg-rose-400/10 p-8 text-rose-100">
-        Unable to load the run overview. Refresh once the backend is reachable.
-      </section>
-    );
+    return getErrorState();
   }
 
   const run = runQuery.data;
@@ -125,17 +182,90 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
   const radarItems = buildRadarItems(report);
   const failureRows = buildFailureRows(report);
   const driftDetected = getDriftFlag(run, report);
+  const tabPanels: RunDetailTabPanels = {
+    overview: (
+      <section className="grid gap-6">
+        <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+          <TrustScoreGauge score={trustScore} />
+          <div className="grid gap-6">
+            <div className="grid gap-4 md:grid-cols-3">
+              <KpiCard
+                helper="Aggregate trust score from the evaluation pipeline."
+                label="Trust score"
+                value={trustScore.toFixed(0)}
+              />
+              <KpiCard
+                helper="Passing share across the executed suite."
+                label="Pass rate"
+                value={`${passRate.toFixed(0)}%`}
+              />
+              <KpiCard
+                helper="Average latency across the recorded responses."
+                label="Avg latency"
+                value={`${avgLatency.toFixed(0)} ms`}
+              />
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <KpiCard
+                helper="Total evaluated prompts recorded for this run."
+                label="Total tests"
+                value={totalTests.toFixed(0)}
+              />
+              <KpiCard
+                helper="Current lifecycle state from the execution pipeline."
+                label="Run status"
+                value={run.status.toUpperCase()}
+              />
+            </div>
+            <CategoryRadarChart items={radarItems} />
+          </div>
+        </div>
+
+        <TopFailuresTable rows={failureRows} />
+      </section>
+    ),
+    results: buildPlaceholder(
+      "Test results",
+      "Result-level drilldowns will populate this workspace.",
+      run,
+      report,
+    ),
+    trends: buildPlaceholder(
+      "Trends",
+      "Metric history, regression drift, and trajectory views land here.",
+      run,
+      report,
+    ),
+    comparison: buildPlaceholder(
+      "Comparison",
+      "Cross-run and cross-model comparison panels land in this tab.",
+      run,
+      report,
+    ),
+    adversarial: buildPlaceholder(
+      "Adversarial",
+      "Attack streams and failure taxonomy panels land in this tab.",
+      run,
+      report,
+    ),
+    policy: buildPlaceholder(
+      "Policy & reports",
+      "Governance outcomes, approvals, and audit history render here.",
+      run,
+      report,
+    ),
+  };
 
   return (
     <section className="grid gap-6">
       <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.04] p-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
-            Run overview
+            Run workspace
           </p>
-          <h2 className="mt-3 text-3xl font-semibold text-white">
+          <h1 className="mt-3 text-3xl font-semibold text-white">
             {run.model_name}
-          </h2>
+          </h1>
           <p className="mt-2 text-sm text-slate-400">
             {run.run_id} · {run.domain ?? "general"} · {run.eval_mode ?? "balanced"}
           </p>
@@ -156,43 +286,11 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <TrustScoreGauge score={trustScore} />
-        <div className="grid gap-6">
-          <div className="grid gap-4 md:grid-cols-3">
-            <KpiCard
-              helper="Aggregate trust score from the evaluation pipeline."
-              label="Trust score"
-              value={trustScore.toFixed(0)}
-            />
-            <KpiCard
-              helper="Passing share across the executed suite."
-              label="Pass rate"
-              value={`${passRate.toFixed(0)}%`}
-            />
-            <KpiCard
-              helper="Average latency across the recorded responses."
-              label="Avg latency"
-              value={`${avgLatency.toFixed(0)} ms`}
-            />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <KpiCard
-              helper="Total evaluated prompts recorded for this run."
-              label="Total tests"
-              value={totalTests.toFixed(0)}
-            />
-            <KpiCard
-              helper="Current lifecycle state from the execution pipeline."
-              label="Run status"
-              value={run.status.toUpperCase()}
-            />
-          </div>
-          <CategoryRadarChart items={radarItems} />
-        </div>
-      </div>
-
-      <TopFailuresTable rows={failureRows} />
+      <RunDetailTabs
+        panels={tabPanels}
+        runId={run.run_id}
+        status={run.status}
+      />
     </section>
   );
 }

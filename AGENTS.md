@@ -176,6 +176,7 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 
 ### Active Claims
 - No active Phase 3 claims recorded yet.
+- `task_id`: `P3-041` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx`, `frontend/src/components/runs/RunDetailTabs.tsx` | `blocker`: `none` | `notes`: `Refactored the run detail page into a shared workspace shell with URL-persisted tabs, single-fetch data fan-out, and clean invalid-run handling.` 
 - `task_id`: `P3-040` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:14:09Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/page.tsx`, `frontend/src/components/runs/RunHistoryTable.tsx` | `blocker`: `none` | `notes`: `Added the run history page with a v1 API-backed list, status/model/domain/decision filters, detail links, and loading/error/empty states.` 
 - `task_id`: `P3-039` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T08:03:01Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/runs/[run_id]/page.tsx`, `frontend/src/components/charts/TrustScoreGauge.tsx`, `frontend/src/components/charts/CategoryRadarChart.tsx`, `frontend/src/components/cards/KpiCard.tsx`, `frontend/src/components/runs/TopFailuresTable.tsx` | `blocker`: `none` | `notes`: `Built the run overview page with a reusable trust gauge, KPI cards, radar chart, policy and drift badges, and a top-failures table driven from typed run/report data.` 
 - `task_id`: `P3-038` | `owner`: `Codex` | `status`: `COMPLETE` | `started_at`: `2026-04-03T07:58:46Z` | `files`: `AGENTS.md`, `frontend/src/app/(dashboard)/layout.tsx`, `frontend/src/components/layout/sidebar.tsx`, `frontend/src/components/layout/topbar.tsx`, `frontend/src/app/(dashboard)/dashboard/page.tsx` | `blocker`: `none` | `notes`: `Added the authenticated dashboard shell with responsive sidebar/topbar navigation plus Clerk org and user controls.` 
@@ -230,6 +231,10 @@ Instruction: **Before doing any new task in this repo, read this file first**, t
 ## Log
 
 ### 2026-04-03
+
+**P3-041 run detail shell and tabs**
+
+P3-041 – Refactored `/runs/[run_id]` into a stable workspace shell with a shared header, URL-persisted tab navigation for Overview, Test Results, Trends, Comparison, Adversarial, and Policy & Reports, one run/report fetch path, and clean invalid-run handling. Verified with `cd frontend && npm run typecheck && npm run build`.
 
 **P3-040 run history page**
 
