@@ -138,5 +138,75 @@
     "overall_severity": "none",
     "recommended_action": "No drift detected. Model behavior is stable.",
     "window_runs": 5
+  },
+  {
+    "model_id": "cb20d52d-c4ce-4e9f-8f9f-2e5752cc415b",
+    "model_name": "llama-3.3-70b",
+    "run_id": "31b9adb4-070a-4229-8ef0-8be6c14e8882",
+    "timestamp": "2026-04-02T16:38:04.206058",
+    "signals": [],
+    "overall_severity": "none",
+    "recommended_action": "No drift detected. Model behavior is stable.",
+    "window_runs": 5
+  },
+  {
+    "model_id": "02e4fbea-020b-41ec-935d-c4acde2b76a5",
+    "model_name": "gemini-2.5-flash",
+    "run_id": "31b9adb4-070a-4229-8ef0-8be6c14e8882",
+    "timestamp": "2026-04-02T16:38:04.264755",
+    "signals": [],
+    "overall_severity": "none",
+    "recommended_action": "No drift detected. Model behavior is stable.",
+    "window_runs": 5
+  },
+  {
+    "model_id": "cb20d52d-c4ce-4e9f-8f9f-2e5752cc415b",
+    "model_name": "llama-3.3-70b",
+    "run_id": "ae58cae1-69a0-483d-9670-71067dcfad90",
+    "timestamp": "2026-04-02T16:57:54.736539",
+    "signals": [],
+    "overall_severity": "none",
+    "recommended_action": "No drift detected. Model behavior is stable.",
+    "window_runs": 5
+  },
+  {
+    "model_id": "02e4fbea-020b-41ec-935d-c4acde2b76a5",
+    "model_name": "gemini-2.5-flash",
+    "run_id": "ae58cae1-69a0-483d-9670-71067dcfad90",
+    "timestamp": "2026-04-02T16:57:55.340915",
+    "signals": [
+      {
+        "metric": "avg_latency_ms",
+        "test_name": "mann_whitney+cusum",
+        "statistic": 0.4578001827676121,
+        "threshold": 0.1,
+        "severity": "severe",
+        "direction": "up",
+        "description": "avg_latency_ms drifted up by 45.8% vs historical avg"
+      }
+    ],
+    "overall_severity": "severe",
+    "recommended_action": "SEVERE DRIFT. Trigger immediate full evaluation. Consider rollback.",
+    "window_runs": 5
+  },
+  {
+    "model_id": "cb20d52d-c4ce-4e9f-8f9f-2e5752cc415b",
+    "model_name": "llama-3.3-70b",
+    "run_id": "1bf6f2e4-75cc-404b-b93b-50875596989f",
+    "timestamp": "2026-04-03T09:10:30.458045",
+    "signals": [],
+    "overall_severity": "none",
+    "recommended_action": "No drift detected. Model behavior is stable.",
+    "window_runs": 5
+  },
+  {
+    "model_id": "02e4fbea-020b-41ec-935d-c4acde2b76a5",
+    "model_name": "gemini-2.5-flash",
+    "run_id": "1bf6f2e4-75cc-404b-b93b-50875596989f",
+    "timestamp": "2026-04-03T09:10:30.527802",
+    "signals": [],
+    "overall_severity": "none",
+    "recommended_action": "No drift detected. Model behavior is stable.",
+    "window_runs": 5
   }
 ]

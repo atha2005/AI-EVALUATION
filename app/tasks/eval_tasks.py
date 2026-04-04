@@ -140,7 +140,92 @@ async def _execute(
         )
         await session.commit()
 
+    # Step 5: compute and persist behavioral fingerprint
+    await _compute_and_store_fingerprint(
+        factory=factory,
+        org_id=org_id,
+        run_id=run_id,
+        model_name=config.get("model_name", ""),
+        result=result,
+    )
+
     return result
+
+
+async def _compute_and_store_fingerprint(
+    *,
+    factory,
+    org_id: str,
+    run_id: str,
+    model_name: str,
+    result: dict[str, Any],
+) -> None:
+    """Compute a behavioral fingerprint for the completed run and detect anomalies."""
+    try:
+        from app.behavioral.fingerprint_engine import BehavioralFingerprintEngine
+        from app.behavioral.models import BehavioralFingerprint
+
+        engine = BehavioralFingerprintEngine()
+        raw_results = result.get("results", []) or []
+
+        # Normalise result dicts to the format the engine expects
+        norm = []
+        for r in raw_results:
+            if isinstance(r, dict):
+                norm.append(r)
+            elif hasattr(r, "__dict__"):
+                norm.append(vars(r))
+            else:
+                norm.append({})
+
+        fp: BehavioralFingerprint = engine.compute(run_id, model_name, org_id, norm)
+
+        async with factory() as session:
+            repo = RunRepository(session)
+
+            # Fetch recent fingerprints for anomaly baseline
+            history_records = await repo.get_recent_fingerprints(
+                org_id, model_name, limit=10
+            )
+            history_fps = [
+                BehavioralFingerprint(
+                    run_id=rec.eval_run_id or rec.id,
+                    model_name=rec.model_name,
+                    org_id=rec.org_id,
+                    vector=rec.vector_json,
+                )
+                for rec in history_records
+                if rec.vector_json and len(rec.vector_json) == 128
+            ]
+
+            anomaly = engine.detect_anomaly(fp, history_fps)
+
+            # Persist fingerprint
+            await repo.store_fingerprint(
+                org_id=org_id,
+                eval_run_id=run_id,
+                model_name=model_name,
+                vector=fp.vector,
+                feature_names=fp.feature_names,
+                extra=fp.metadata,
+            )
+
+            # Persist anomaly record
+            await repo.store_anomaly(
+                org_id=org_id,
+                eval_run_id=run_id,
+                model_name=model_name,
+                anomaly_type=anomaly.anomaly_type.value,
+                similarity_score=anomaly.similarity_score,
+                is_anomalous=anomaly.is_anomalous,
+                baseline_run_ids=anomaly.baseline_run_ids,
+                details=anomaly.details,
+            )
+
+            await session.commit()
+
+    except Exception:  # noqa: BLE001
+        logger.exception("Fingerprint computation failed for run_id=%s (non-fatal)", run_id)
 
 
 async def _mark_failed(*, org_id: str, run_id: str, error: str) -> None:

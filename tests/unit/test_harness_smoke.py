@@ -17,21 +17,21 @@ def test_fake_adapter_call_is_async(fake_adapter):
     import asyncio
     coro = fake_adapter.call("hello")
     assert asyncio.iscoroutine(coro)
-    asyncio.get_event_loop().run_until_complete(coro)
+    asyncio.run(coro)
 
 
 def test_fake_adapter_returns_expected_text(fake_adapter):
     """FakeAdapter returns its configured canned text."""
     import asyncio
-    response = asyncio.get_event_loop().run_until_complete(fake_adapter.call("hello"))
+    response = asyncio.run(fake_adapter.call("hello"))
     assert response.text == "fake model response"
     assert response.error is None
 
 
 def test_fake_adapter_tracks_call_count(fake_adapter):
     import asyncio
-    asyncio.get_event_loop().run_until_complete(fake_adapter.call("a"))
-    asyncio.get_event_loop().run_until_complete(fake_adapter.call("b"))
+    asyncio.run(fake_adapter.call("hello"))
+    asyncio.run(fake_adapter.call("world"))
     assert fake_adapter.call_count == 2
 
 

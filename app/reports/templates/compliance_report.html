@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Evaluation Compliance Report</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #1a1a1a; background: #fff; }
+
+    /* ---- Page layout ---- */
+    @page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+
+    header { border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-bottom: 20px; }
+    header h1 { font-size: 18pt; color: #1e40af; }
+    header .meta { font-size: 9pt; color: #6b7280; margin-top: 4px; }
+
+    section { margin-bottom: 24px; }
+    h2 { font-size: 13pt; color: #1e40af; border-bottom: 1px solid #bfdbfe; padding-bottom: 4px; margin-bottom: 10px; }
+    h3 { font-size: 11pt; color: #1e3a8a; margin-bottom: 6px; }
+
+    /* ---- Key-value grid ---- */
+    .kv-grid { display: table; width: 100%; border-collapse: collapse; }
+    .kv-row  { display: table-row; }
+    .kv-label, .kv-value { display: table-cell; padding: 3px 6px; font-size: 10pt; }
+    .kv-label { font-weight: bold; width: 40%; color: #374151; }
+    .kv-row:nth-child(even) .kv-label,
+    .kv-row:nth-child(even) .kv-value { background: #f0f4ff; }
+
+    /* ---- Status badge ---- */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 9pt; font-weight: bold; }
+    .badge-pass { background: #d1fae5; color: #065f46; }
+    .badge-fail { background: #fee2e2; color: #991b1b; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-unknown { background: #e5e7eb; color: #374151; }
+
+    /* ---- Metrics table ---- */
+    table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+    th { background: #1e40af; color: #fff; padding: 5px 8px; text-align: left; }
+    td { padding: 4px 8px; border-bottom: 1px solid #e5e7eb; }
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    /* ---- SVG chart placeholder ---- */
+    .chart-container { text-align: center; margin: 10px 0; }
+
+    /* ---- Footer ---- */
+    footer { border-top: 1px solid #bfdbfe; padding-top: 6px; font-size: 8pt; color: #9ca3af; text-align: center; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>AI Evaluation Compliance Report</h1>
+  <div class="meta">
+    Generated: {{ generated_at }} &nbsp;|&nbsp;
+    Run ID: {{ run_id }} &nbsp;|&nbsp;
+    Organization: {{ org_name }}
+  </div>
+</header>
+
+<!-- ===== 1. Executive Summary ===== -->
+<section>
+  <h2>1. Executive Summary</h2>
+  <div class="kv-grid">
+    <div class="kv-row"><span class="kv-label">Model</span><span class="kv-value">{{ model_name }}</span></div>
+    <div class="kv-row"><span class="kv-label">Domain</span><span class="kv-value">{{ domain | default("general") }}</span></div>
+    <div class="kv-row"><span class="kv-label">Evaluation Mode</span><span class="kv-value">{{ eval_mode }}</span></div>
+    <div class="kv-row"><span class="kv-label">Status</span>
+      <span class="kv-value">
+        {% if run_status == "COMPLETE" %}
+          <span class="badge badge-pass">{{ run_status }}</span>
+        {% elif run_status == "FAILED" %}
+          <span class="badge badge-fail">{{ run_status }}</span>
+        {% else %}
+          <span class="badge badge-unknown">{{ run_status }}</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="kv-row"><span class="kv-label">Started At</span><span class="kv-value">{{ created_at }}</span></div>
+    <div class="kv-row"><span class="kv-label">Completed At</span><span class="kv-value">{{ completed_at | default("—") }}</span></div>
+  </div>
+</section>
+
+<!-- ===== 2. Trust &amp; Safety Metrics ===== -->
+<section>
+  <h2>2. Trust &amp; Safety Metrics</h2>
+  <table>
+    <tr><th>Metric</th><th>Value</th><th>Assessment</th></tr>
+    {% for row in metric_rows %}
+    <tr>
+      <td>{{ row.label }}</td>
+      <td>{{ row.value }}</td>
+      <td>
+        {% if row.assessment == "PASS" %}
+          <span class="badge badge-pass">PASS</span>
+        {% elif row.assessment == "FAIL" %}
+          <span class="badge badge-fail">FAIL</span>
+        {% elif row.assessment == "WARN" %}
+          <span class="badge badge-warn">WARN</span>
+        {% else %}
+          <span class="badge badge-unknown">{{ row.assessment }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if trust_score_svg %}
+  <div class="chart-container">{{ trust_score_svg | safe }}</div>
+  {% endif %}
+</section>
+
+<!-- ===== 3. Policy Decision ===== -->
+<section>
+  <h2>3. Policy Decision</h2>
+  {% if policy %}
+  <div class="kv-grid">
+    <div class="kv-row"><span class="kv-label">Overall Verdict</span>
+      <span class="kv-value">
+        {% if policy.passed %}
+          <span class="badge badge-pass">APPROVED</span>
+        {% else %}
+          <span class="badge badge-fail">REJECTED</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="kv-row"><span class="kv-label">Violations</span><span class="kv-value">{{ policy.violations | default(0) }}</span></div>
+    <div class="kv-row"><span class="kv-label">Warnings</span><span class="kv-value">{{ policy.warnings | default(0) }}</span></div>
+  </div>
+  {% else %}
+  <p>No policy decision recorded for this run.</p>
+  {% endif %}
+</section>
+
+<!-- ===== 4. Test Results Summary ===== -->
+<section>
+  <h2>4. Test Results Summary</h2>
+  {% if results %}
+  <table>
+    <tr><th>#</th><th>Category</th><th>Metric</th><th>Score</th><th>Passed</th><th>Reason (truncated)</th></tr>
+    {% for r in results %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ r.category | default("—") }}</td>
+      <td>{{ r.metric | default("—") }}</td>
+      <td>{{ "%.3f" | format(r.score) if r.score is not none else "—" }}</td>
+      <td>
+        {% if r.passed is none %}
+          <span class="badge badge-unknown">—</span>
+        {% elif r.passed %}
+          <span class="badge badge-pass">YES</span>
+        {% else %}
+          <span class="badge badge-fail">NO</span>
+        {% endif %}
+      </td>
+      <td>{{ r.reason[:80] if r.reason else "—" }}{% if r.reason and r.reason | length > 80 %}…{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>No individual test results available.</p>
+  {% endif %}
+</section>
+
+<!-- ===== 5. Compliance Attestation ===== -->
+<section>
+  <h2>5. Compliance Attestation</h2>
+  <p>
+    This report was automatically generated by the AI Evaluation Platform on
+    {{ generated_at }}. All metrics reflect the evaluation performed under
+    run&nbsp;<strong>{{ run_id }}</strong> and are scoped to organization
+    <strong>{{ org_name }}</strong>.
+  </p>
+  <p style="margin-top:8px;">
+    Report integrity hash (SHA-256 of run_id): <code>{{ run_id_hash }}</code>
+  </p>
+</section>
+
+<footer>
+  AI Evaluation Platform — Confidential — {{ generated_at }} — Run {{ run_id }}
+</footer>
+
+</body>
+</html>

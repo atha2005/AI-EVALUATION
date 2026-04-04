@@ -1,0 +1,33 @@
+# Python virtual environment
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Node / frontend build artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
+frontend/next-env.d.ts
+
+# Large data / generated files
+storage/compliance_*.json
+storage/baselines.json
+reports/
+evaluation_report*.csv
+evaluation_report*.json
+evaluation_summary*.csv
+
+# Alembic compiled artifacts
+alembic/__pycache__/
+alembic/versions/__pycache__/
+
+# Misc
+*.docx
+dashboard.html
+code-documentation.md
+DEPLOYMENT.md

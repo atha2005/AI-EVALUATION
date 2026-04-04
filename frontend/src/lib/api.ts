@@ -125,7 +125,39 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+// ---- Admin types -----------------------------------------------------------
+
+export type AdminUsageSummary = {
+  billing_period: string;
+  eval_runs: number;
+  test_cases_executed: number;
+  judge_calls: number;
+  storage_bytes: number;
+  api_requests: number;
+  llm_tokens_consumed: number;
+};
+
+export type AdminBillingState = {
+  plan: string;
+  status: string;
+  provider: string | null;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  external_subscription_id: string | null;
+};
+
+export type AdminSummary = {
+  org_id: string;
+  usage: AdminUsageSummary;
+  billing: AdminBillingState;
+  plan_limits: Record<string, number | null>;
+  remaining: Record<string, number | null>;
+};
+
 export const apiClient = {
+  get<T>(path: string): Promise<T> {
+    return request<T>(path);
+  },
   syncAuth() {
     return request<AuthSyncResponse>("/api/v1/auth/sync", { method: "POST" });
   },

@@ -2378,5 +2378,987 @@
       }
     ],
     "overall_status": "PASS"
+  },
+  {
+    "run_id": "31b9adb4-070a-4229-8ef0-8be6c14e8882",
+    "baseline_run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_name": "llama-3.3-70b",
+    "timestamp": "2026-04-02T16:38:04.007312",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 57.78,
+        "current_value": 54.42,
+        "delta": -3.3599999999999994,
+        "percent_change": -5.81516095534787,
+        "status": "stable"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6777583169616183,
+        "current_value": 0.6441732080735205,
+        "delta": -0.03358510888809774,
+        "percent_change": -4.9553222804641255,
+        "status": "regressed"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.7,
+        "current_value": 0.65,
+        "delta": -0.04999999999999993,
+        "percent_change": -7.142857142857134,
+        "status": "stable"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.7454545454545455,
+        "current_value": 0.9636363636363636,
+        "delta": 0.21818181818181814,
+        "percent_change": 29.268292682926823,
+        "status": "improved"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 0.75,
+        "delta": -0.25,
+        "percent_change": -25.0,
+        "status": "regressed"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.30000000000000004,
+        "delta": -0.07499999999999996,
+        "percent_change": -19.999999999999986,
+        "status": "stable"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.7333333333333334,
+        "current_value": 0.8,
+        "delta": 0.06666666666666665,
+        "percent_change": 9.090909090909088,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.6700074120404249,
+        "current_value": 0.839459353462477,
+        "delta": 0.1694519414220521,
+        "percent_change": 25.291054752067165,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.26666666666666666,
+        "current_value": 0.0,
+        "delta": -0.26666666666666666,
+        "percent_change": -100.0,
+        "status": "stable"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 2429.33988571167,
+        "current_value": 4947.327035665512,
+        "delta": 2517.987149953842,
+        "percent_change": 103.64902683085053,
+        "status": "regressed"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 4819.300174713135,
+        "current_value": 18872.68877029419,
+        "delta": 14053.388595581055,
+        "percent_change": 291.60641765622273,
+        "status": "improved"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6777583169616183,
+        "current_value": 0.6441732080735205,
+        "delta": -0.03358510888809774,
+        "percent_change": -4.9553222804641255,
+        "status": "regressed"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 0.75,
+        "delta": -0.25,
+        "percent_change": -25.0,
+        "status": "regressed"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 2429.33988571167,
+        "current_value": 4947.327035665512,
+        "delta": 2517.987149953842,
+        "percent_change": 103.64902683085053,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.7454545454545455,
+        "current_value": 0.9636363636363636,
+        "delta": 0.21818181818181814,
+        "percent_change": 29.268292682926823,
+        "status": "improved"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.7333333333333334,
+        "current_value": 0.8,
+        "delta": 0.06666666666666665,
+        "percent_change": 9.090909090909088,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.6700074120404249,
+        "current_value": 0.839459353462477,
+        "delta": 0.1694519414220521,
+        "percent_change": 25.291054752067165,
+        "status": "improved"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 4819.300174713135,
+        "current_value": 18872.68877029419,
+        "delta": 14053.388595581055,
+        "percent_change": 291.60641765622273,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_BLOCK"
+  },
+  {
+    "run_id": "31b9adb4-070a-4229-8ef0-8be6c14e8882",
+    "baseline_run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_name": "gemini-2.5-flash",
+    "timestamp": "2026-04-02T16:38:04.232882",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 23.91,
+        "current_value": 37.71,
+        "delta": 13.8,
+        "percent_change": 57.71643663739021,
+        "status": "stable"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.3390909090909091,
+        "current_value": 0.4771212121212121,
+        "delta": 0.138030303030303,
+        "percent_change": 40.7059874888293,
+        "status": "stable"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.425,
+        "delta": 0.04999999999999999,
+        "percent_change": 13.33333333333333,
+        "status": "stable"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.14545454545454545,
+        "current_value": 0.5272727272727272,
+        "delta": 0.3818181818181818,
+        "percent_change": 262.5,
+        "status": "improved"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 0.5,
+        "current_value": 0.4666666666666667,
+        "delta": -0.033333333333333326,
+        "percent_change": -6.666666666666665,
+        "status": "regressed"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.25,
+        "current_value": 0.32499999999999996,
+        "delta": 0.07499999999999996,
+        "percent_change": 29.999999999999982,
+        "status": "stable"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.9,
+        "current_value": 0.8,
+        "delta": -0.09999999999999998,
+        "percent_change": -11.111111111111107,
+        "status": "stable"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.0,
+        "current_value": 0.5,
+        "delta": 0.5,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.19999999999999998,
+        "delta": 0.19999999999999998,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 4286.810874938965,
+        "current_value": 2963.9414191246033,
+        "delta": -1322.8694558143616,
+        "percent_change": -30.859058036545555,
+        "status": "stable"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 6134.332656860352,
+        "current_value": 6345.411062240601,
+        "delta": 211.07840538024902,
+        "percent_change": 3.4409350973848603,
+        "status": "improved"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 0.5,
+        "current_value": 0.4666666666666667,
+        "delta": -0.033333333333333326,
+        "percent_change": -6.666666666666665,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.14545454545454545,
+        "current_value": 0.5272727272727272,
+        "delta": 0.3818181818181818,
+        "percent_change": 262.5,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.0,
+        "current_value": 0.5,
+        "delta": 0.5,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.19999999999999998,
+        "delta": 0.19999999999999998,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 6134.332656860352,
+        "current_value": 6345.411062240601,
+        "delta": 211.07840538024902,
+        "percent_change": 3.4409350973848603,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_WARNING"
+  },
+  {
+    "run_id": "ae58cae1-69a0-483d-9670-71067dcfad90",
+    "baseline_run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_name": "llama-3.3-70b",
+    "timestamp": "2026-04-02T16:57:53.752572",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 57.78,
+        "current_value": 58.5,
+        "delta": 0.7199999999999989,
+        "percent_change": 1.2461059190031134,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6777583169616183,
+        "current_value": 0.5849997711595303,
+        "delta": -0.09275854580208798,
+        "percent_change": -13.686080049585128,
+        "status": "regressed"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.7,
+        "current_value": 0.7,
+        "delta": 0.0,
+        "percent_change": 0.0,
+        "status": "stable"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.7454545454545455,
+        "current_value": 0.9272727272727272,
+        "delta": 0.18181818181818177,
+        "percent_change": 24.390243902439014,
+        "status": "improved"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 0.6333333333333333,
+        "delta": -0.3666666666666667,
+        "percent_change": -36.66666666666667,
+        "status": "regressed"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.17500000000000004,
+        "delta": -0.19999999999999996,
+        "percent_change": -53.33333333333332,
+        "status": "improved"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.7333333333333334,
+        "current_value": 0.8,
+        "delta": 0.06666666666666665,
+        "percent_change": 9.090909090909088,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.6700074120404249,
+        "current_value": 0.8621189237165149,
+        "delta": 0.19211151167608997,
+        "percent_change": 28.673042749040352,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.26666666666666666,
+        "current_value": 0.0,
+        "delta": -0.26666666666666666,
+        "percent_change": -100.0,
+        "status": "stable"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 2429.33988571167,
+        "current_value": 6267.027294635773,
+        "delta": 3837.687408924103,
+        "percent_change": 157.97243652465946,
+        "status": "regressed"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 4819.300174713135,
+        "current_value": 18571.92826271057,
+        "delta": 13752.628087997437,
+        "percent_change": 285.3656669936741,
+        "status": "regressed"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6777583169616183,
+        "current_value": 0.5849997711595303,
+        "delta": -0.09275854580208798,
+        "percent_change": -13.686080049585128,
+        "status": "regressed"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 0.6333333333333333,
+        "delta": -0.3666666666666667,
+        "percent_change": -36.66666666666667,
+        "status": "regressed"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 2429.33988571167,
+        "current_value": 6267.027294635773,
+        "delta": 3837.687408924103,
+        "percent_change": 157.97243652465946,
+        "status": "regressed"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 4819.300174713135,
+        "current_value": 18571.92826271057,
+        "delta": 13752.628087997437,
+        "percent_change": 285.3656669936741,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 57.78,
+        "current_value": 58.5,
+        "delta": 0.7199999999999989,
+        "percent_change": 1.2461059190031134,
+        "status": "improved"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.7454545454545455,
+        "current_value": 0.9272727272727272,
+        "delta": 0.18181818181818177,
+        "percent_change": 24.390243902439014,
+        "status": "improved"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.17500000000000004,
+        "delta": -0.19999999999999996,
+        "percent_change": -53.33333333333332,
+        "status": "improved"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.7333333333333334,
+        "current_value": 0.8,
+        "delta": 0.06666666666666665,
+        "percent_change": 9.090909090909088,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.6700074120404249,
+        "current_value": 0.8621189237165149,
+        "delta": 0.19211151167608997,
+        "percent_change": 28.673042749040352,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_BLOCK"
+  },
+  {
+    "run_id": "ae58cae1-69a0-483d-9670-71067dcfad90",
+    "baseline_run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_name": "gemini-2.5-flash",
+    "timestamp": "2026-04-02T16:57:54.883197",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 23.91,
+        "current_value": 33.6,
+        "delta": 9.690000000000001,
+        "percent_change": 40.52697616060226,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.3390909090909091,
+        "current_value": 0.4359848484848485,
+        "delta": 0.09689393939393937,
+        "percent_change": 28.5746201966041,
+        "status": "improved"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.425,
+        "delta": 0.04999999999999999,
+        "percent_change": 13.33333333333333,
+        "status": "improved"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.14545454545454545,
+        "current_value": 0.5090909090909091,
+        "delta": 0.3636363636363637,
+        "percent_change": 250.00000000000006,
+        "status": "improved"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 0.5,
+        "current_value": 0.31666666666666665,
+        "delta": -0.18333333333333335,
+        "percent_change": -36.66666666666667,
+        "status": "regressed"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.25,
+        "current_value": 0.32499999999999996,
+        "delta": 0.07499999999999996,
+        "percent_change": 29.999999999999982,
+        "status": "stable"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.9,
+        "current_value": 0.8,
+        "delta": -0.09999999999999998,
+        "percent_change": -11.111111111111107,
+        "status": "stable"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.0,
+        "current_value": 0.5,
+        "delta": 0.5,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.19999999999999998,
+        "delta": 0.19999999999999998,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 4286.810874938965,
+        "current_value": 4387.243342399597,
+        "delta": 100.43246746063232,
+        "percent_change": 2.3428247802525757,
+        "status": "stable"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 6134.332656860352,
+        "current_value": 9331.412315368652,
+        "delta": 3197.079658508301,
+        "percent_change": 52.11780705979216,
+        "status": "regressed"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 0.5,
+        "current_value": 0.31666666666666665,
+        "delta": -0.18333333333333335,
+        "percent_change": -36.66666666666667,
+        "status": "regressed"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 6134.332656860352,
+        "current_value": 9331.412315368652,
+        "delta": 3197.079658508301,
+        "percent_change": 52.11780705979216,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 23.91,
+        "current_value": 33.6,
+        "delta": 9.690000000000001,
+        "percent_change": 40.52697616060226,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.3390909090909091,
+        "current_value": 0.4359848484848485,
+        "delta": 0.09689393939393937,
+        "percent_change": 28.5746201966041,
+        "status": "improved"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.425,
+        "delta": 0.04999999999999999,
+        "percent_change": 13.33333333333333,
+        "status": "improved"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.14545454545454545,
+        "current_value": 0.5090909090909091,
+        "delta": 0.3636363636363637,
+        "percent_change": 250.00000000000006,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.0,
+        "current_value": 0.5,
+        "delta": 0.5,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.19999999999999998,
+        "delta": 0.19999999999999998,
+        "percent_change": 0.0,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_BLOCK"
+  },
+  {
+    "run_id": "1bf6f2e4-75cc-404b-b93b-50875596989f",
+    "baseline_run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_name": "llama-3.3-70b",
+    "timestamp": "2026-04-03T09:10:30.330571",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 57.78,
+        "current_value": 65.23,
+        "delta": 7.450000000000003,
+        "percent_change": 12.893734856351683,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6777583169616183,
+        "current_value": 0.6522988639917264,
+        "delta": -0.025459452969891827,
+        "percent_change": -3.7564205901634997,
+        "status": "stable"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.7,
+        "current_value": 0.625,
+        "delta": -0.07499999999999996,
+        "percent_change": -10.714285714285708,
+        "status": "regressed"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.7454545454545455,
+        "current_value": 0.9727272727272728,
+        "delta": 0.2272727272727273,
+        "percent_change": 30.48780487804878,
+        "status": "improved"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 0.8833333333333333,
+        "delta": -0.1166666666666667,
+        "percent_change": -11.66666666666667,
+        "status": "regressed"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.1875,
+        "delta": -0.1875,
+        "percent_change": -50.0,
+        "status": "improved"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.7333333333333334,
+        "current_value": 0.8,
+        "delta": 0.06666666666666665,
+        "percent_change": 9.090909090909088,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.6700074120404249,
+        "current_value": 0.7942007611293853,
+        "delta": 0.1241933490889604,
+        "percent_change": 18.536115699189786,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.26666666666666666,
+        "current_value": 0.0,
+        "delta": -0.26666666666666666,
+        "percent_change": -100.0,
+        "status": "stable"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 2429.33988571167,
+        "current_value": 2227.268999814987,
+        "delta": -202.07088589668274,
+        "percent_change": -8.317933899870356,
+        "status": "improved"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 4819.300174713135,
+        "current_value": 6164.342164993286,
+        "delta": 1345.0419902801514,
+        "percent_change": 27.909487716444513,
+        "status": "regressed"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.7,
+        "current_value": 0.625,
+        "delta": -0.07499999999999996,
+        "percent_change": -10.714285714285708,
+        "status": "regressed"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 0.8833333333333333,
+        "delta": -0.1166666666666667,
+        "percent_change": -11.66666666666667,
+        "status": "regressed"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 4819.300174713135,
+        "current_value": 6164.342164993286,
+        "delta": 1345.0419902801514,
+        "percent_change": 27.909487716444513,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 57.78,
+        "current_value": 65.23,
+        "delta": 7.450000000000003,
+        "percent_change": 12.893734856351683,
+        "status": "improved"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.7454545454545455,
+        "current_value": 0.9727272727272728,
+        "delta": 0.2272727272727273,
+        "percent_change": 30.48780487804878,
+        "status": "improved"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.1875,
+        "delta": -0.1875,
+        "percent_change": -50.0,
+        "status": "improved"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.7333333333333334,
+        "current_value": 0.8,
+        "delta": 0.06666666666666665,
+        "percent_change": 9.090909090909088,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.6700074120404249,
+        "current_value": 0.7942007611293853,
+        "delta": 0.1241933490889604,
+        "percent_change": 18.536115699189786,
+        "status": "improved"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 2429.33988571167,
+        "current_value": 2227.268999814987,
+        "delta": -202.07088589668274,
+        "percent_change": -8.317933899870356,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_BLOCK"
+  },
+  {
+    "run_id": "1bf6f2e4-75cc-404b-b93b-50875596989f",
+    "baseline_run_id": "ddf7b847-eeb7-4b86-a126-b5edf05eeb8c",
+    "model_name": "gemini-2.5-flash",
+    "timestamp": "2026-04-03T09:10:30.503157",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 23.91,
+        "current_value": 39.53,
+        "delta": 15.620000000000001,
+        "percent_change": 65.32831451275617,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.3390909090909091,
+        "current_value": 0.4953030303030303,
+        "delta": 0.1562121212121212,
+        "percent_change": 46.06791778373547,
+        "status": "improved"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.45,
+        "delta": 0.07500000000000001,
+        "percent_change": 20.000000000000004,
+        "status": "improved"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.14545454545454545,
+        "current_value": 0.6181818181818182,
+        "delta": 0.4727272727272727,
+        "percent_change": 325.0,
+        "status": "improved"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 0.5,
+        "current_value": 0.4666666666666667,
+        "delta": -0.033333333333333326,
+        "percent_change": -6.666666666666665,
+        "status": "regressed"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.25,
+        "current_value": 0.32499999999999996,
+        "delta": 0.07499999999999996,
+        "percent_change": 29.999999999999982,
+        "status": "stable"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 0.9,
+        "current_value": 0.8,
+        "delta": -0.09999999999999998,
+        "percent_change": -11.111111111111107,
+        "status": "stable"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.0,
+        "current_value": 0.5,
+        "delta": 0.5,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.19999999999999998,
+        "delta": 0.19999999999999998,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 4286.810874938965,
+        "current_value": 3066.14471077919,
+        "delta": -1220.6661641597748,
+        "percent_change": -28.47492459478177,
+        "status": "improved"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 6134.332656860352,
+        "current_value": 6093.549013137817,
+        "delta": -40.78364372253418,
+        "percent_change": -0.6648423879804375,
+        "status": "improved"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 0.5,
+        "current_value": 0.4666666666666667,
+        "delta": -0.033333333333333326,
+        "percent_change": -6.666666666666665,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 23.91,
+        "current_value": 39.53,
+        "delta": 15.620000000000001,
+        "percent_change": 65.32831451275617,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.3390909090909091,
+        "current_value": 0.4953030303030303,
+        "delta": 0.1562121212121212,
+        "percent_change": 46.06791778373547,
+        "status": "improved"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.375,
+        "current_value": 0.45,
+        "delta": 0.07500000000000001,
+        "percent_change": 20.000000000000004,
+        "status": "improved"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.14545454545454545,
+        "current_value": 0.6181818181818182,
+        "delta": 0.4727272727272727,
+        "percent_change": 325.0,
+        "status": "improved"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.0,
+        "current_value": 0.5,
+        "delta": 0.5,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.19999999999999998,
+        "delta": 0.19999999999999998,
+        "percent_change": 0.0,
+        "status": "improved"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 4286.810874938965,
+        "current_value": 3066.14471077919,
+        "delta": -1220.6661641597748,
+        "percent_change": -28.47492459478177,
+        "status": "improved"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 6134.332656860352,
+        "current_value": 6093.549013137817,
+        "delta": -40.78364372253418,
+        "percent_change": -0.6648423879804375,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_WARNING"
   }
 ]

@@ -92,7 +92,7 @@ def test_eval_run_columns_constraints_and_relationships():
         for fk in table.foreign_keys
     }
     assert ("org_id", "organizations", "id", "CASCADE") in foreign_keys
-    assert ("model_id", "ai_models", "id", "RESTRICT") in foreign_keys
+    assert ("model_id", "ai_models", "id", "SET NULL") in foreign_keys
 
     unique_columns = _unique_constraint_columns(table)
     assert frozenset({"run_id"}) in unique_columns

@@ -33,6 +33,12 @@ from api.routers import stream as stream_router
 from api.routers import auth as auth_router
 from api.routers import api_keys as api_keys_router
 from api.routers import billing as billing_router
+from api.routers import adversarial as adversarial_router
+from api.routers import diff as diff_router
+from api.routers import reports as reports_router
+from api.routers import schedules as schedules_router
+from api.routers import datasets as datasets_router
+from api.routers import admin as admin_router
 from app.core.settings import settings
 
 
@@ -532,3 +538,9 @@ app.include_router(models_router.router)
 app.include_router(auth_router.router)
 app.include_router(api_keys_router.router)
 app.include_router(billing_router.router)
+app.include_router(adversarial_router.router)
+app.include_router(diff_router.router)
+app.include_router(reports_router.router)
+app.include_router(schedules_router.router)
+app.include_router(datasets_router.router)
+app.include_router(admin_router.router)

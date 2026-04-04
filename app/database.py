@@ -150,3 +150,14 @@ def reset_database_state() -> None:
     _engine = None
     _session_factory = None
     _engine_signature = None
+
+
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def get_db_context():
+    """Async context manager yielding a database session (non-FastAPI usage)."""
+    session_factory = get_session_factory()
+    async with session_factory() as session:
+        yield session

@@ -1,4 +1,8 @@
-"""P3-010: unit coverage for governance ORM entities."""
+"""P3-010: unit coverage for governance ORM entities.
+
+Tests updated during P3-014/P3-017 to reflect the final schema after nullable
+FK corrections and field removals to align ORM with the initial migration.
+"""
 
 from __future__ import annotations
 
@@ -34,13 +38,9 @@ def test_policy_decision_columns_defaults_constraints_and_relationships():
         "model_id",
         "run_id",
         "model_name",
-        "ruleset_id",
-        "ruleset_name",
-        "decision",
+        "passed",
         "metrics",
         "gate_results",
-        "notes",
-        "decided_at",
         "created_at",
         "updated_at",
     } <= columns
@@ -58,15 +58,14 @@ def test_policy_decision_columns_defaults_constraints_and_relationships():
     }
     assert ("org_id", "organizations", "id", "CASCADE") in foreign_keys
     assert ("eval_run_id", "eval_runs", "id", "CASCADE") in foreign_keys
-    assert ("model_id", "ai_models", "id", "RESTRICT") in foreign_keys
+    assert ("model_id", "ai_models", "id", "SET NULL") in foreign_keys
 
     unique_columns = _unique_constraint_columns(table)
     assert frozenset({"eval_run_id"}) in unique_columns
 
     assert table.c.metrics.default.is_callable
     assert table.c.gate_results.default.is_callable
-    assert table.c.notes.default.arg == ""
-    assert table.c.decided_at.nullable is False
+    assert table.c.passed.nullable is False
 
 
 def test_baseline_columns_defaults_constraints_and_relationships():
@@ -77,23 +76,19 @@ def test_baseline_columns_defaults_constraints_and_relationships():
     assert {
         "id",
         "org_id",
-        "eval_run_id",
         "model_id",
         "run_id",
         "model_name",
         "set_by",
         "reason",
         "metrics",
-        "set_at",
         "created_at",
         "updated_at",
     } <= columns
     assert Baseline.organization.property.back_populates == "baselines"
-    assert Baseline.run.property.back_populates == "baselines"
     assert Baseline.model.property.back_populates == "baselines"
     assert Baseline.audit_logs.property.back_populates == "baseline"
     assert Organization.baselines.property.back_populates == "organization"
-    assert EvalRun.baselines.property.back_populates == "run"
     assert AIModel.baselines.property.back_populates == "model"
 
     foreign_keys = {
@@ -101,16 +96,14 @@ def test_baseline_columns_defaults_constraints_and_relationships():
         for fk in table.foreign_keys
     }
     assert ("org_id", "organizations", "id", "CASCADE") in foreign_keys
-    assert ("eval_run_id", "eval_runs", "id", "RESTRICT") in foreign_keys
-    assert ("model_id", "ai_models", "id", "RESTRICT") in foreign_keys
+    assert ("model_id", "ai_models", "id", "SET NULL") in foreign_keys
 
     unique_columns = _unique_constraint_columns(table)
     assert frozenset({"org_id", "model_id"}) in unique_columns
 
-    assert table.c.set_by.default.arg == "system"
-    assert table.c.reason.default.arg == ""
+    assert table.c.set_by.nullable is True
+    assert table.c.reason.nullable is True
     assert table.c.metrics.default.is_callable
-    assert table.c.set_at.nullable is False
 
 
 def test_audit_log_columns_defaults_and_relationship_paths():
@@ -127,8 +120,6 @@ def test_audit_log_columns_defaults_and_relationship_paths():
         "baseline_id",
         "action",
         "actor_id",
-        "actor_type",
-        "actor_email",
         "target_type",
         "target_id",
         "action_metadata",
@@ -156,7 +147,6 @@ def test_audit_log_columns_defaults_and_relationship_paths():
     assert ("baseline_id", "baselines", "id", "SET NULL") in foreign_keys
 
     assert table.c.action.nullable is False
-    assert table.c.actor_type.default.arg == "system"
     assert table.c.target_type.nullable is False
     assert table.c.target_id.nullable is False
     assert table.c.action_metadata.default.is_callable

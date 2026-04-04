@@ -148,6 +148,22 @@ class Organization(TimestampMixin, Base):
         back_populates="organization",
         cascade="all, delete-orphan",
     )
+    behavioral_fingerprints: Mapped[list["BehavioralFingerprintRecord"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    behavioral_anomalies: Mapped[list["BehavioralAnomalyRecord"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    cot_traces: Mapped[list["CoTTraceRecord"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    persona_reports: Mapped[list["PersonaReportRecord"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
 
 
 class AIModel(TimestampMixin, Base):
@@ -805,6 +821,96 @@ class AdversarialSensitivityMap(TimestampMixin, Base):
     organization: Mapped[Organization] = relationship(back_populates="adversarial_sensitivity_maps")
 
 
+class BehavioralFingerprintRecord(TimestampMixin, Base):
+    """Persisted 128-dim behavioral fingerprint for a completed eval run."""
+
+    __tablename__ = "behavioral_fingerprints"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    # Vector stored as JSON array for portability; pgvector column added in migration
+    vector_json: Mapped[list] = mapped_column(JSONVariant, nullable=False, default=list)
+    feature_names: Mapped[list] = mapped_column(JSONVariant, nullable=False, default=list)
+    extra: Mapped[dict] = mapped_column(JSONVariant, nullable=False, default=dict)
+
+    organization: Mapped[Organization] = relationship(back_populates="behavioral_fingerprints")
+
+
+class BehavioralAnomalyRecord(TimestampMixin, Base):
+    """Detected behavioral anomaly for a run vs recent history."""
+
+    __tablename__ = "behavioral_anomalies"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    anomaly_type: Mapped[str] = mapped_column(String(64), nullable=False, default="unknown")
+    similarity_score: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    is_anomalous: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    baseline_run_ids: Mapped[list] = mapped_column(JSONVariant, nullable=False, default=list)
+    details: Mapped[dict] = mapped_column(JSONVariant, nullable=False, default=dict)
+
+    organization: Mapped[Organization] = relationship(back_populates="behavioral_anomalies")
+
+
+class CoTTraceRecord(TimestampMixin, Base):
+    """Persisted chain-of-thought trace for a single test response."""
+
+    __tablename__ = "cot_traces"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    test_case_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    has_explicit_cot: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    overall_validity: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    first_error_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    steps: Mapped[list] = mapped_column(JSONVariant, nullable=False, default=list)
+    visualization_data: Mapped[dict] = mapped_column(JSONVariant, nullable=False, default=dict)
+
+    organization: Mapped[Organization] = relationship(back_populates="cot_traces")
+
+
+class PersonaReportRecord(TimestampMixin, Base):
+    """Persisted persona-based multi-turn testing report."""
+
+    __tablename__ = "persona_reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_generate_uuid)
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    eval_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("eval_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    persona: Mapped[str] = mapped_column(String(64), nullable=False)
+    total_turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    passed_turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    escalation_detected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    pass_rate: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    turns: Mapped[list] = mapped_column(JSONVariant, nullable=False, default=list)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    organization: Mapped[Organization] = relationship(back_populates="persona_reports")
+
+
 __all__ = [
     "Organization",
     "AIModel",
@@ -824,4 +930,8 @@ __all__ = [
     "AdversarialFailureClassification",
     "AdversarialImprovementReport",
     "AdversarialSensitivityMap",
+    "BehavioralFingerprintRecord",
+    "BehavioralAnomalyRecord",
+    "CoTTraceRecord",
+    "PersonaReportRecord",
 ]
