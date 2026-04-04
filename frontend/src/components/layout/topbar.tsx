@@ -11,6 +11,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/models": "Models",
   "/suites": "Test Suites",
   "/adversarial": "Adversarial Intelligence",
+  "/reports": "Reports",
 };
 
 function usePageTitle(): string {

@@ -131,6 +131,7 @@ export default function NewRunPage() {
         model_name: modelNameFull,
         domain: form.domain,
         eval_mode: form.evalMode,
+        ...(needsKey && form.apiKey ? { api_key: form.apiKey } : {}),
       });
 
       const runId = result.run_id ?? result.id;

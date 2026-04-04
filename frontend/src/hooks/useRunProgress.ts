@@ -46,6 +46,8 @@ export default function useRunProgress(
   const [retryCount, setRetryCount] = useState(0);
   const retryTimeoutRef = useRef<number | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  // Ref to track terminal state without stale closure issues in WS handlers
+  const isTerminalRef = useRef(false);
 
   useEffect(() => {
     if (!runId || !orgId) {
@@ -58,11 +60,15 @@ export default function useRunProgress(
     let cancelled = false;
     const activeRunId = runId;
     const activeOrgId = orgId;
+    isTerminalRef.current = false;
 
     async function pollProgress() {
       try {
         const snapshot = await apiClient.getRunProgress(activeRunId);
         if (!cancelled) {
+          if (snapshot.status === "complete" || snapshot.status === "failed") {
+            isTerminalRef.current = true;
+          }
           setProgress(snapshot);
         }
       } catch {
@@ -96,6 +102,11 @@ export default function useRunProgress(
             return;
           }
 
+          const status = normaliseStatus(payload.status);
+          if (status === "complete" || status === "failed") {
+            isTerminalRef.current = true;
+          }
+
           setProgress((current) => ({
             current_step: current?.current_step ?? "processing",
             eta_seconds: payload.eta_seconds ?? current?.eta_seconds ?? null,
@@ -103,19 +114,12 @@ export default function useRunProgress(
               payload.latest_result_summary ?? current?.message ?? "Run update received.",
             progress: payload.percent ?? current?.progress ?? 0,
             run_id: payload.run_id,
-            status: normaliseStatus(payload.status),
+            status,
           }));
         });
 
         socket.addEventListener("close", () => {
-          if (cancelled) {
-            return;
-          }
-
-          if (
-            progress?.status === "complete" ||
-            progress?.status === "failed"
-          ) {
+          if (cancelled || isTerminalRef.current) {
             return;
           }
 

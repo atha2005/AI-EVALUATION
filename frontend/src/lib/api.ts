@@ -179,7 +179,7 @@ export const apiClient = {
   getReport(runId: string) {
     return request<ReportSummary>(`/api/v1/runs/${runId}/report`);
   },
-  createRun(body: { model_name: string; domain: string; eval_mode: string }) {
+  createRun(body: { model_name: string; domain: string; eval_mode: string; api_key?: string }) {
     return request<{ run_id: string; id: string }>("/api/v1/runs", {
       method: "POST",
       body: JSON.stringify(body),

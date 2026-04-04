@@ -169,16 +169,26 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
     );
   }
 
-  if (isNotFoundError(runQuery.error) || isNotFoundError(reportQuery.error)) {
+  if (isNotFoundError(runQuery.error)) {
     return getNotFoundState(params.run_id);
   }
 
-  if (runQuery.error || reportQuery.error || !runQuery.data || !reportQuery.data) {
+  if (runQuery.error || !runQuery.data) {
     return getErrorState();
   }
 
   const run = runQuery.data;
-  const report = reportQuery.data;
+
+  // Report may not exist yet for in-progress/queued runs — fall back to an
+  // empty placeholder so the run workspace still renders with available data.
+  const emptyReport: ReportSummary = {
+    run_id: run.run_id,
+    recommendation: null,
+    trust_metrics: {},
+    policy_gates: {},
+    risk_analysis: {},
+  };
+  const report: ReportSummary = reportQuery.data ?? emptyReport;
   const trustScore = normalisePercentage(
     asNumber(run.metrics.trust_score, asNumber(report.trust_metrics.trust_score)),
   );

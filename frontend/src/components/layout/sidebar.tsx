@@ -11,6 +11,7 @@ const navItems = [
   { href: "/models", label: "Models" },
   { href: "/suites", label: "Suites" },
   { href: "/adversarial", label: "Adversarial" },
+  { href: "/reports", label: "Reports" },
 ];
 
 export default function Sidebar() {
