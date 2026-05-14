@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export type ResultRow = {
   id: string;
@@ -117,10 +117,9 @@ export default function ResultsTable({ rows }: ResultsTableProps) {
             {sortedRows.map((row) => {
               const expanded = expandedRow === row.id;
 
-              return (
-                <>
+            return (
+                <Fragment key={row.id}>
                   <tr
-                    key={row.id}
                     className="cursor-pointer transition hover:bg-white/[0.025]"
                     onClick={() =>
                       setExpandedRow((current) => (current === row.id ? null : row.id))
@@ -154,7 +153,7 @@ export default function ResultsTable({ rows }: ResultsTableProps) {
                     <td className="px-5 py-4">{formatLatency(row.latencyMs)}</td>
                   </tr>
                   {expanded ? (
-                    <tr key={`${row.id}-expanded`} className="bg-white/[0.02]">
+                    <tr className="bg-white/[0.02]">
                       <td className="px-5 py-5" colSpan={6}>
                         <div className="grid gap-4 lg:grid-cols-2">
                           <div className="grid gap-4">
@@ -214,7 +213,7 @@ export default function ResultsTable({ rows }: ResultsTableProps) {
                       </td>
                     </tr>
                   ) : null}
-                </>
+                </Fragment>
               );
             })}
           </tbody>

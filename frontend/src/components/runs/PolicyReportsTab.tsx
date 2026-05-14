@@ -1,11 +1,10 @@
 "use client";
 
-import { useOrganization } from "@clerk/nextjs";
-
 import ApprovalForm from "@/components/runs/ApprovalForm";
 import AuditLogPanel from "@/components/runs/AuditLogPanel";
 import GateResultsTable from "@/components/tables/GateResultsTable";
 import type { ReportSummary } from "@/lib/api";
+import { DEMO_MODE } from "@/lib/demo-mode";
 
 type PolicyReportsTabProps = {
   runId: string;
@@ -36,7 +35,6 @@ export default function PolicyReportsTab({
   runId,
   report,
 }: PolicyReportsTabProps) {
-  const { membership } = useOrganization();
   const decision = asString(
     (report.policy_gates as Record<string, unknown>).decision,
     "warning",
@@ -67,12 +65,7 @@ export default function PolicyReportsTab({
       timestamp: gate.threshold,
     })),
   ];
-  const role = asString(membership?.role).toLowerCase();
-  const canApprove =
-    decision === "WARNING" &&
-    ["org:admin", "org:owner", "admin", "owner"].some((allowed) =>
-      role.includes(allowed),
-    );
+  const canApprove = DEMO_MODE && decision === "WARNING";
 
   return (
     <section className="grid gap-6">

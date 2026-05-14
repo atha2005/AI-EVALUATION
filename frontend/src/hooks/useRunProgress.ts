@@ -3,8 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { apiClient, type RunProgress } from "@/lib/api";
+import { DEMO_MODE, normalizeRunStatus } from "@/lib/demo-mode";
 
-type ConnectionState = "idle" | "connecting" | "connected" | "reconnecting" | "error";
+type ConnectionState =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "error";
 
 type UseRunProgressResult = {
   connectionState: ConnectionState;
@@ -18,11 +24,8 @@ type ProgressPayload = {
   percent?: number | null;
   run_id: string;
   status?: string | null;
+  type?: string;
 };
-
-function normaliseStatus(status: string | null | undefined) {
-  return (status ?? "queued").toLowerCase() as RunProgress["status"];
-}
 
 function buildWebSocketUrl(runId: string, orgId: string) {
   const baseUrl =
@@ -46,11 +49,10 @@ export default function useRunProgress(
   const [retryCount, setRetryCount] = useState(0);
   const retryTimeoutRef = useRef<number | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
-  // Ref to track terminal state without stale closure issues in WS handlers
   const isTerminalRef = useRef(false);
 
   useEffect(() => {
-    if (!runId || !orgId) {
+    if (!runId) {
       setProgress(null);
       setConnectionState("idle");
       setRetryCount(0);
@@ -78,13 +80,28 @@ export default function useRunProgress(
       }
     }
 
+    if (DEMO_MODE || !activeOrgId) {
+      setConnectionState("connected");
+      void pollProgress();
+      const pollId = window.setInterval(() => {
+        if (!isTerminalRef.current) {
+          void pollProgress();
+        }
+      }, 4000);
+
+      return () => {
+        cancelled = true;
+        window.clearInterval(pollId);
+      };
+    }
+
     function connect() {
       setConnectionState((current) =>
         current === "idle" ? "connecting" : "reconnecting",
       );
 
       try {
-        const socket = new WebSocket(buildWebSocketUrl(activeRunId, activeOrgId));
+        const socket = new WebSocket(buildWebSocketUrl(activeRunId, activeOrgId!));
         socketRef.current = socket;
 
         socket.addEventListener("open", () => {
@@ -97,25 +114,25 @@ export default function useRunProgress(
         });
 
         socket.addEventListener("message", (event) => {
-          const payload = JSON.parse(event.data) as ProgressPayload & { type?: string };
+          const payload = JSON.parse(event.data) as ProgressPayload;
           if (payload.type === "ping" || cancelled) {
             return;
           }
 
-          const status = normaliseStatus(payload.status);
-          if (status === "complete" || status === "failed") {
+          const snapshot: RunProgress = {
+            current_step: payload.status ?? "processing",
+            eta_seconds: payload.eta_seconds ?? null,
+            message: payload.latest_result_summary ?? "Run update received.",
+            progress: payload.percent ?? 0,
+            run_id: payload.run_id,
+            status: normalizeRunStatus(payload.status),
+          };
+
+          if (snapshot.status === "complete" || snapshot.status === "failed") {
             isTerminalRef.current = true;
           }
 
-          setProgress((current) => ({
-            current_step: current?.current_step ?? "processing",
-            eta_seconds: payload.eta_seconds ?? current?.eta_seconds ?? null,
-            message:
-              payload.latest_result_summary ?? current?.message ?? "Run update received.",
-            progress: payload.percent ?? current?.progress ?? 0,
-            run_id: payload.run_id,
-            status,
-          }));
+          setProgress(snapshot);
         });
 
         socket.addEventListener("close", () => {

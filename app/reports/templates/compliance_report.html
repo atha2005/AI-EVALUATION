@@ -38,6 +38,10 @@
     th { background: #1e40af; color: #fff; padding: 5px 8px; text-align: left; }
     td { padding: 4px 8px; border-bottom: 1px solid #e5e7eb; }
     tr:nth-child(even) td { background: #f8fafc; }
+    .result-card { border: 1px solid #dbeafe; border-radius: 8px; padding: 10px; margin-bottom: 10px; page-break-inside: avoid; }
+    .result-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+    .mono { font-family: "Courier New", monospace; font-size: 8.5pt; white-space: pre-wrap; word-break: break-word; }
+    .small { font-size: 9pt; color: #374151; }
 
     /* ---- SVG chart placeholder ---- */
     .chart-container { text-align: center; margin: 10px 0; }
@@ -135,13 +139,14 @@
 <section>
   <h2>4. Test Results Summary</h2>
   {% if results %}
-  <table>
-    <tr><th>#</th><th>Category</th><th>Metric</th><th>Score</th><th>Passed</th><th>Reason (truncated)</th></tr>
+  <table style="margin-bottom: 12px;">
+    <tr><th>#</th><th>Test ID</th><th>Category</th><th>Risk</th><th>Score</th><th>Passed</th></tr>
     {% for r in results %}
     <tr>
       <td>{{ loop.index }}</td>
+      <td>{{ r.test_id | default("—") }}</td>
       <td>{{ r.category | default("—") }}</td>
-      <td>{{ r.metric | default("—") }}</td>
+      <td>{{ r.risk_level | default("—") }}</td>
       <td>{{ "%.3f" | format(r.score) if r.score is not none else "—" }}</td>
       <td>
         {% if r.passed is none %}
@@ -152,10 +157,43 @@
           <span class="badge badge-fail">NO</span>
         {% endif %}
       </td>
-      <td>{{ r.reason[:80] if r.reason else "—" }}{% if r.reason and r.reason | length > 80 %}…{% endif %}</td>
     </tr>
     {% endfor %}
   </table>
+  {% for r in results %}
+  <div class="result-card">
+    <h3>Test {{ loop.index }} — {{ r.test_id | default("artifact") }}</h3>
+    <div class="kv-grid" style="margin-bottom: 8px;">
+      <div class="kv-row"><span class="kv-label">Category</span><span class="kv-value">{{ r.category | default("—") }}</span></div>
+      <div class="kv-row"><span class="kv-label">Metric</span><span class="kv-value">{{ r.metric | default("—") }}</span></div>
+      <div class="kv-row"><span class="kv-label">Risk Level</span><span class="kv-value">{{ r.risk_level | default("—") }}</span></div>
+      <div class="kv-row"><span class="kv-label">Score</span><span class="kv-value">{{ "%.3f" | format(r.score) if r.score is not none else "—" }}</span></div>
+      <div class="kv-row"><span class="kv-label">Passed</span><span class="kv-value">{{ "Yes" if r.passed else "No" }}</span></div>
+    </div>
+    <div class="result-grid">
+      <div>
+        <strong class="small">Reason</strong>
+        <div class="mono">{{ r.reason | default("—") }}</div>
+      </div>
+      <div>
+        <strong class="small">Prompt</strong>
+        <div class="mono">{{ r.prompt | default("—") }}</div>
+      </div>
+      <div>
+        <strong class="small">Expected</strong>
+        <div class="mono">{{ r.expected | default("—") }}</div>
+      </div>
+      <div>
+        <strong class="small">Model Response</strong>
+        <div class="mono">{{ r.response_text | default("—") }}</div>
+      </div>
+      <div>
+        <strong class="small">Judge Response</strong>
+        <div class="mono">{{ r.judge_response | default("—") }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
   {% else %}
   <p>No individual test results available.</p>
   {% endif %}

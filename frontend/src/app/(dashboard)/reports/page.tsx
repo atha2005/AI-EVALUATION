@@ -1,21 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { apiClient, type RunListItem, type AdminSummary } from "@/lib/api";
-import { BillingSummary } from "@/components/admin/BillingSummary";
 
-// ---- Helpers ---------------------------------------------------------------
+import { BillingSummary } from "@/components/admin/BillingSummary";
+import { apiClient, type AdminSummary, type RunListItem } from "@/lib/api";
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", {
+  return new Date(iso).toLocaleString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   });
 }
 
 function TrustBadge({ score }: { score: number | null }) {
-  if (score == null) return <span className="text-slate-500">—</span>;
+  if (score == null) return <span className="text-slate-500">n/a</span>;
   const color =
     score >= 70
       ? "text-green-400 bg-green-400/10 border-green-400/30"
@@ -24,14 +26,12 @@ function TrustBadge({ score }: { score: number | null }) {
         : "text-red-400 bg-red-400/10 border-red-400/30";
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold mono ${color}`}
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${color}`}
     >
       {score.toFixed(1)}
     </span>
   );
 }
-
-// ---- Recent Runs summary table ---------------------------------------------
 
 function RecentRunsTable({ runs }: { runs: RunListItem[] }) {
   if (!runs.length) {
@@ -51,19 +51,16 @@ function RecentRunsTable({ runs }: { runs: RunListItem[] }) {
             <th className="pb-2 pr-4 font-medium text-slate-400">Domain</th>
             <th className="pb-2 pr-4 font-medium text-slate-400">Status</th>
             <th className="pb-2 pr-4 font-medium text-slate-400">Trust</th>
-            <th className="pb-2 font-medium text-slate-400">Date</th>
+            <th className="pb-2 pr-4 font-medium text-slate-400">Date</th>
+            <th className="pb-2 font-medium text-slate-400">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800">
           {runs.map((run) => (
             <tr key={run.run_id} className="hover:bg-slate-800/30">
-              <td className="py-2 pr-4 font-mono text-slate-300">
-                {run.model_name}
-              </td>
-              <td className="py-2 pr-4 text-slate-400">
-                {run.domain ?? "—"}
-              </td>
-              <td className="py-2 pr-4">
+              <td className="py-3 pr-4 font-mono text-slate-300">{run.model_name}</td>
+              <td className="py-3 pr-4 text-slate-400">{run.domain ?? "n/a"}</td>
+              <td className="py-3 pr-4">
                 <span
                   className={`text-xs font-medium ${
                     run.status === "complete"
@@ -76,11 +73,35 @@ function RecentRunsTable({ runs }: { runs: RunListItem[] }) {
                   {run.status}
                 </span>
               </td>
-              <td className="py-2 pr-4">
+              <td className="py-3 pr-4">
                 <TrustBadge score={run.trust_score} />
               </td>
-              <td className="py-2 text-slate-500">
-                {formatDate(run.created_at)}
+              <td className="py-3 pr-4 text-slate-500">{formatDate(run.created_at)}</td>
+              <td className="py-3">
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08]"
+                    href={`/runs/${run.run_id}`}
+                  >
+                    Open run
+                  </Link>
+                  <a
+                    className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08]"
+                    href={apiClient.getReportJsonUrl(run.run_id)}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    JSON
+                  </a>
+                  <a
+                    className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08]"
+                    href={apiClient.getReportPdfUrl(run.run_id)}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    PDF
+                  </a>
+                </div>
               </td>
             </tr>
           ))}
@@ -90,25 +111,22 @@ function RecentRunsTable({ runs }: { runs: RunListItem[] }) {
   );
 }
 
-// ---- Org stats card (member-visible) ----------------------------------------
-
 function OrgStatsCard() {
   const { data, isLoading } = useQuery({
     queryKey: ["org-stats"],
-    queryFn: () => apiClient.get<{
-      org_id: string;
-      plan: string;
-      billing_period: string;
-      eval_runs_this_period: number;
-      api_requests_this_period: number;
-    }>("/api/v1/admin/org-stats"),
+    queryFn: () =>
+      apiClient.get<{
+        org_id: string;
+        plan: string;
+        billing_period: string;
+        eval_runs_this_period: number;
+        api_requests_this_period: number;
+      }>("/api/v1/admin/org-stats"),
     refetchInterval: 60_000,
   });
 
   if (isLoading || !data) {
-    return (
-      <div className="h-24 animate-pulse rounded-lg bg-slate-800" />
-    );
+    return <div className="h-24 animate-pulse rounded-lg bg-slate-800" />;
   }
 
   return (
@@ -135,27 +153,24 @@ function OrgStatsCard() {
   );
 }
 
-// ---- Page ------------------------------------------------------------------
-
 export default function ReportsPage() {
   const runsQuery = useQuery<RunListItem[]>({
     queryKey: ["runs"],
     queryFn: () => apiClient.listRuns(),
   });
 
-  const recentRuns = (runsQuery.data ?? []).slice(0, 10);
+  const recentRuns = (runsQuery.data ?? []).slice(0, 20);
 
   return (
     <div className="space-y-8 p-6">
-      {/* Page header */}
       <div>
         <h1 className="text-2xl font-semibold text-slate-100">Reports</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Usage analytics, billing summary, and evaluation history.
+          Open any run to inspect the full report, every test artifact, model
+          response, failure reason, and PDF export.
         </p>
       </div>
 
-      {/* Org stats (visible to all members) */}
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-slate-500">
           Organization Overview
@@ -163,7 +178,6 @@ export default function ReportsPage() {
         <OrgStatsCard />
       </section>
 
-      {/* Billing summary (owner/admin only — gracefully hidden on 403) */}
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-slate-500">
           Billing & Quota
@@ -173,10 +187,9 @@ export default function ReportsPage() {
         </div>
       </section>
 
-      {/* Recent evaluations */}
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-slate-500">
-          Recent Evaluations
+          Past Runs
         </h2>
         <div className="rounded-lg border border-slate-700 bg-slate-900 p-5">
           {runsQuery.isLoading ? (

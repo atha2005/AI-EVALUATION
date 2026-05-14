@@ -1,5 +1,73 @@
-.env
-.venv/.venv/
-/node_modules
+# ── Python ──────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.so
+
+# ── Environment & Secrets ───────────────────────────────────────────
+.env
+*.env.local
+!.env.example
+
+# ── Next.js / Node ──────────────────────────────────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+frontend/tsconfig.tsbuildinfo
+node_modules/
+
+# ── Storage / Runtime data ──────────────────────────────────────────
+# Keep baselines, model registry, and policy decisions (small reference data)
+# Ignore large run history and compliance dumps
+storage/runs.json
+storage/suites.json
+storage/compliance_*.json
+storage/drift_reports.json
+storage/regressions.json
+storage/policy_decisions.json
+storage/policy_decision.json
+storage/policy_decision_*.json
+storage/risk_report.json
+storage/risk_report_*.json
+storage/run_state_cache.json
+storage/adversarial_analyses.json
+storage/dashboard.html
+storage/uvicorn_probe_*.log
+
+# ── Logs ────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Testing & Coverage ──────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ── Reports & Generated output ──────────────────────────────────────
+reports/
+evaluation_report.json
+
+# ── Alembic compiled ────────────────────────────────────────────────
+alembic/versions/__pycache__/
+
+# ── OS / Editor ─────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── Misc ────────────────────────────────────────────────────────────
+.codex

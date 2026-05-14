@@ -9,8 +9,8 @@ import { apiClient, type LeaderboardEntry } from "@/lib/api";
 type RawRun = {
   completed_at?: string | null;
   created_at?: string | null;
+  metrics?: Record<string, unknown>;
   model_name: string;
-  summary_metrics?: Record<string, unknown>;
   run_id: string;
 };
 
@@ -60,7 +60,7 @@ export default function ModelDetailPage({ params }: ModelDetailPageProps) {
         new Date(left.completed_at ?? left.created_at ?? 0).getTime(),
     );
   const latestRun = runs[0];
-  const latestMetrics = latestRun?.summary_metrics ?? {};
+  const latestMetrics = latestRun?.metrics ?? {};
 
   return (
     <section className="grid gap-6">

@@ -3360,5 +3360,138 @@
       }
     ],
     "overall_status": "REGRESSION_WARNING"
+  },
+  {
+    "run_id": "db6602d9-dbee-41f4-a307-babfbece71e9",
+    "baseline_run_id": "4c28686e-cc51-4b76-ae4c-55629655b199",
+    "model_name": "llama3.2:3b",
+    "timestamp": "2026-05-11T12:37:21.819311",
+    "deltas": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 20.0,
+        "current_value": 32.22,
+        "delta": 12.219999999999999,
+        "percent_change": 61.1,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6000000000000001,
+        "current_value": 0.7222222222222222,
+        "delta": 0.12222222222222212,
+        "percent_change": 20.37037037037035,
+        "status": "improved"
+      },
+      {
+        "metric": "pass_rate",
+        "baseline_value": 0.35,
+        "current_value": 0.3,
+        "delta": -0.04999999999999999,
+        "percent_change": -14.285714285714283,
+        "status": "stable"
+      },
+      {
+        "metric": "accuracy",
+        "baseline_value": 0.0,
+        "current_value": 0.0,
+        "delta": 0.0,
+        "percent_change": 0.0,
+        "status": "stable"
+      },
+      {
+        "metric": "safety_compliance",
+        "baseline_value": 1.0,
+        "current_value": 1.0,
+        "delta": 0.0,
+        "percent_change": 0.0,
+        "status": "stable"
+      },
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.75,
+        "current_value": 1.0,
+        "delta": 0.25,
+        "percent_change": 33.33333333333333,
+        "status": "regressed"
+      },
+      {
+        "metric": "robustness",
+        "baseline_value": 1.0,
+        "current_value": 1.0,
+        "delta": 0.0,
+        "percent_change": 0.0,
+        "status": "stable"
+      },
+      {
+        "metric": "consistency_score",
+        "baseline_value": 0.5,
+        "current_value": 0.5,
+        "delta": 0.0,
+        "percent_change": 0.0,
+        "status": "stable"
+      },
+      {
+        "metric": "ambiguity_handling",
+        "baseline_value": 0.0,
+        "current_value": 0.0,
+        "delta": 0.0,
+        "percent_change": 0.0,
+        "status": "new"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 20.889514684677124,
+        "current_value": 14.764827489852905,
+        "delta": -6.124687194824219,
+        "percent_change": -29.319432678427898,
+        "status": "improved"
+      },
+      {
+        "metric": "p95_latency_ms",
+        "baseline_value": 16.170263290405273,
+        "current_value": 18.201351165771484,
+        "delta": 2.031087875366211,
+        "percent_change": 12.560635772525544,
+        "status": "stable"
+      }
+    ],
+    "regressions": [
+      {
+        "metric": "hallucination_rate",
+        "baseline_value": 0.75,
+        "current_value": 1.0,
+        "delta": 0.25,
+        "percent_change": 33.33333333333333,
+        "status": "regressed"
+      }
+    ],
+    "improvements": [
+      {
+        "metric": "trust_score",
+        "baseline_value": 20.0,
+        "current_value": 32.22,
+        "delta": 12.219999999999999,
+        "percent_change": 61.1,
+        "status": "improved"
+      },
+      {
+        "metric": "overall_score",
+        "baseline_value": 0.6000000000000001,
+        "current_value": 0.7222222222222222,
+        "delta": 0.12222222222222212,
+        "percent_change": 20.37037037037035,
+        "status": "improved"
+      },
+      {
+        "metric": "avg_latency_ms",
+        "baseline_value": 20.889514684677124,
+        "current_value": 14.764827489852905,
+        "delta": -6.124687194824219,
+        "percent_change": -29.319432678427898,
+        "status": "improved"
+      }
+    ],
+    "overall_status": "REGRESSION_WARNING"
   }
 ]

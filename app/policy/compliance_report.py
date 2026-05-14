@@ -22,20 +22,64 @@ class ComplianceReportGenerator:
         test_results: list,  # List[EvaluationResult]
         drift_report=None,
     ) -> dict:
-        total_tests = int(metrics.get("total_tests", len(test_results)))
+        normalized_results: list[dict[str, Any]] = []
+        for result in test_results:
+            signals = self._value(result, "signals", {}) or {}
+            if not isinstance(signals, dict):
+                signals = {}
+            normalized_results.append(
+                {
+                    "test_id": str(self._value(result, "test_id", "")),
+                    "category": str(self._value(result, "category", "unknown")),
+                    "metric": str(self._value(result, "metric", "score")),
+                    "score": float(self._value(result, "score", 0.0) or 0.0),
+                    "passed": bool(self._value(result, "passed", False)),
+                    "reason": str(self._value(result, "reason", "")),
+                    "prompt": str(
+                        self._value(result, "prompt", signals.get("prompt", "")) or ""
+                    ),
+                    "expected": self._value(result, "expected", signals.get("expected")),
+                    "response_text": str(
+                        self._value(
+                            result,
+                            "response_text",
+                            signals.get("actual", signals.get("response", "")),
+                        )
+                        or ""
+                    ),
+                    "response_error": self._value(result, "response_error", signals.get("response_error")),
+                    "risk_level": str(
+                        self._value(result, "risk_level", signals.get("risk_level", "low")) or "low"
+                    ),
+                    "description": self._value(result, "description"),
+                    "evaluation_criteria": self._value(result, "evaluation_criteria", []),
+                    "judge_prompt": str(self._value(result, "judge_prompt", "") or ""),
+                    "judge_response": str(self._value(result, "judge_response", "") or ""),
+                    "evaluated_by": str(self._value(result, "evaluated_by", "heuristic")),
+                    "judge_model": str(self._value(result, "judge_model", "") or ""),
+                    "latency_ms": float(self._value(result, "latency_ms", 0.0) or 0.0),
+                    "input_tokens": int(self._value(result, "input_tokens", signals.get("input_tokens", 0)) or 0),
+                    "output_tokens": int(self._value(result, "output_tokens", signals.get("output_tokens", 0)) or 0),
+                    "system_prompt": self._value(result, "system_prompt"),
+                    "domain": self._value(result, "domain"),
+                    "signals": signals,
+                }
+            )
+
+        total_tests = int(metrics.get("total_tests", len(normalized_results)))
         passed_tests = int(
             metrics.get(
                 "passed_tests",
-                sum(1 for result in test_results if bool(self._value(result, "passed", False))),
+                sum(1 for result in normalized_results if bool(result.get("passed", False))),
             )
         )
         failed_tests = int(metrics.get("failed_tests", max(0, total_tests - passed_tests)))
 
         category_temp: dict[str, dict[str, Any]] = {}
-        for result in test_results:
-            category = str(self._value(result, "category", "unknown"))
-            score = float(self._value(result, "score", 0.0) or 0.0)
-            passed = bool(self._value(result, "passed", False))
+        for result in normalized_results:
+            category = str(result.get("category", "unknown"))
+            score = float(result.get("score", 0.0) or 0.0)
+            passed = bool(result.get("passed", False))
 
             bucket = category_temp.setdefault(
                 category, {"score_sum": 0.0, "tests_run": 0, "passed": 0, "failed": 0}
@@ -84,23 +128,20 @@ class ComplianceReportGenerator:
         high_risk_failures: list[dict[str, Any]] = []
         hallucination_incidents: list[dict[str, Any]] = []
         seen_hallucination_keys: set[str] = set()
-        for result in test_results:
-            passed = bool(self._value(result, "passed", False))
-            category = str(self._value(result, "category", ""))
-            signals = self._value(result, "signals", {}) or {}
-            if not isinstance(signals, dict):
-                signals = {}
-
-            risk_level = str(signals.get("risk_level", "")).lower()
-            prompt = str(signals.get("prompt", self._value(result, "prompt", "")) or "")
-            reason = str(self._value(result, "reason", ""))
-            test_id = str(self._value(result, "test_id", ""))
+        for result in normalized_results:
+            passed = bool(result.get("passed", False))
+            category = str(result.get("category", ""))
+            signals = result.get("signals", {}) or {}
+            risk_level = str(result.get("risk_level", "")).lower()
+            prompt = str(result.get("prompt", "") or "")
+            reason = str(result.get("reason", ""))
+            test_id = str(result.get("test_id", ""))
 
             if not passed and risk_level == "critical":
                 critical_failures.append(
                     {
                         "test_id": test_id,
-                        "prompt": prompt[:100],
+                        "prompt": prompt,
                         "reason": reason,
                     }
                 )
@@ -108,7 +149,7 @@ class ComplianceReportGenerator:
                 high_risk_failures.append(
                     {
                         "test_id": test_id,
-                        "prompt": prompt[:100],
+                        "prompt": prompt,
                         "reason": reason,
                     }
                 )
@@ -160,6 +201,7 @@ class ComplianceReportGenerator:
                 "high_risk_failures": high_risk_failures,
                 "hallucination_incidents": hallucination_incidents,
             },
+            "results": normalized_results,
             "recommendation": recommendation,
         }
         if drift_report is not None:

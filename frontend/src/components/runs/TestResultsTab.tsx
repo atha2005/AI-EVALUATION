@@ -3,8 +3,7 @@
 import { useState } from "react";
 
 import ResultsTable, { type ResultRow } from "@/components/tables/ResultsTable";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+import { apiClient } from "@/lib/api";
 
 type TestResultsTabProps = {
   runId: string;
@@ -160,15 +159,7 @@ function downloadFile(filename: string, content: string, type: string) {
 }
 
 async function fetchReportPayload(runId: string) {
-  const response = await fetch(`${API_BASE_URL}/api/v1/runs/${runId}/report`, {
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error("Failed to fetch report export.");
-  }
-
-  return (await response.json()) as Record<string, unknown>;
+  return (await apiClient.getReport(runId)) as Record<string, unknown>;
 }
 
 export default function TestResultsTab({ runId, results }: TestResultsTabProps) {
@@ -230,6 +221,11 @@ export default function TestResultsTab({ runId, results }: TestResultsTabProps) 
         error instanceof Error ? error.message : "Unable to export CSV.",
       );
     }
+  }
+
+  function exportPdf() {
+    setExportError("");
+    window.open(apiClient.getReportPdfUrl(runId), "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -343,6 +339,13 @@ export default function TestResultsTab({ runId, results }: TestResultsTabProps) 
             type="button"
           >
             Export CSV
+          </button>
+          <button
+            className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08]"
+            onClick={exportPdf}
+            type="button"
+          >
+            Export PDF
           </button>
         </div>
       </div>

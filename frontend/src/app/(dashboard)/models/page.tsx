@@ -8,17 +8,24 @@ import ModelRegistryTable, {
 } from "@/components/models/ModelRegistryTable";
 import { apiClient, type LeaderboardEntry } from "@/lib/api";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-
 type RawRun = {
   completed_at?: string | null;
   created_at?: string | null;
   model_name: string;
 };
 
-type StatusPayload = {
-  providers_available: Record<string, boolean>;
+type ProviderOption = {
+  label: string;
+  value: string;
 };
+
+const PROVIDERS: ProviderOption[] = [
+  { value: "openai", label: "OpenAI" },
+  { value: "groq", label: "Groq" },
+  { value: "gemini", label: "Gemini" },
+  { value: "huggingface", label: "HuggingFace" },
+  { value: "ollama", label: "Ollama" },
+];
 
 function getComplianceState(trustScore: number): ModelRegistryRow["complianceState"] {
   if (trustScore >= 80) {
@@ -47,8 +54,8 @@ function formatDate(value: string | null | undefined) {
 }
 
 export default function ModelsPage() {
-  const [provider, setProvider] = useState("openai");
-  const [modelName, setModelName] = useState("");
+  const [provider, setProvider] = useState("ollama");
+  const [modelName, setModelName] = useState("llama3.2:3b");
   const [apiKey, setApiKey] = useState("");
   const [validationMessage, setValidationMessage] = useState("");
   const [registeredMessage, setRegisteredMessage] = useState("");
@@ -63,41 +70,30 @@ export default function ModelsPage() {
   });
   const statusQuery = useQuery({
     queryKey: ["models", "status"],
-    queryFn: async () => {
-      const response = await fetch(`${API_BASE_URL}/api/v1/status`, {
-        cache: "no-store",
-      });
-
-      return (await response.json()) as StatusPayload;
-    },
+    queryFn: () => apiClient.getStatus(),
   });
 
   async function validateKey() {
     setValidationMessage("");
-    const response = await fetch(`${API_BASE_URL}/api/v1/validate-key`, {
-      body: JSON.stringify({
-        api_key: apiKey,
-        model_name: modelName,
-        model_type: provider,
-      }),
-      cache: "no-store",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      method: "POST",
+    const payload = await apiClient.validateKey({
+      api_key: apiKey,
+      model_name: modelName,
+      model_type: provider,
     });
 
-    const payload = (await response.json()) as {
-      error?: string;
-      valid?: boolean;
-    };
     setValidationMessage(
-      payload.valid ? "API key validated." : payload.error ?? "Validation failed.",
+      payload.valid
+        ? payload.using_platform_key
+          ? "Platform-managed key is available for this provider."
+          : "API key validated."
+        : payload.error ?? "Validation failed.",
     );
   }
 
   function registerModel() {
-    setRegisteredMessage(`Registration shell captured for ${modelName || "new model"}.`);
+    setRegisteredMessage(
+      `The ${modelName || "selected"} model will appear here after its first completed evaluation run.`,
+    );
   }
 
   const rows = (leaderboardQuery.data ?? []).map((entry: LeaderboardEntry) => {
@@ -109,14 +105,18 @@ export default function ModelsPage() {
           new Date(left.completed_at ?? left.created_at ?? 0).getTime(),
       )[0];
 
+    const providerAvailable = Array.isArray(statusQuery.data?.providers_available)
+      ? statusQuery.data.providers_available.includes(entry.provider ?? "")
+      : Boolean(
+          statusQuery.data?.providers_available?.[entry.provider ?? ""],
+        );
+
     return {
       complianceState: getComplianceState(entry.trust_score),
       lastEvaluation: formatDate(latestRun?.completed_at ?? latestRun?.created_at),
       modelName: entry.model_name,
       provider: entry.provider ?? "provider",
-      providerAvailable: Boolean(
-        statusQuery.data?.providers_available?.[entry.provider ?? ""],
-      ),
+      providerAvailable,
       status: entry.eval_runs > 0 ? "tracked" : "new",
       trustScore: entry.trust_score,
     } satisfies ModelRegistryRow;
@@ -132,11 +132,11 @@ export default function ModelsPage() {
         <section className="grid gap-4 rounded-3xl border border-white/10 bg-white/[0.04] p-5">
           <div>
             <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
-              Register model
+              Model checks
             </p>
             <p className="mt-2 text-sm text-slate-400">
-              Protected registration and key-validation entry points for new
-              providers and model versions.
+              Validate provider access, then inspect model history after runs
+              complete.
             </p>
           </div>
 
@@ -151,14 +151,16 @@ export default function ModelsPage() {
             onChange={(event) => setProvider(event.target.value)}
             value={provider}
           >
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Anthropic</option>
-            <option value="google">Google</option>
+            {PROVIDERS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
           <input
             className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-300/40"
             onChange={(event) => setApiKey(event.target.value)}
-            placeholder="API key"
+            placeholder="Optional API key"
             type="password"
             value={apiKey}
           />
@@ -168,14 +170,14 @@ export default function ModelsPage() {
               onClick={registerModel}
               type="button"
             >
-              Register shell
+              Explain registry flow
             </button>
             <button
               className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08]"
-              onClick={validateKey}
+              onClick={() => void validateKey()}
               type="button"
             >
-              Validate key
+              Validate provider
             </button>
           </div>
           {validationMessage ? (
@@ -188,12 +190,11 @@ export default function ModelsPage() {
 
         <section className="rounded-3xl border border-dashed border-white/15 bg-white/[0.03] p-8">
           <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
-            Artifact uploads
+            Demo registry
           </p>
           <p className="mt-3 max-w-xl text-sm text-slate-400">
-            File-upload hooks for model cards, provenance bundles, and registry
-            attachments stay reserved for MinIO or S3 integration later in the
-            track.
+            This prototype derives the registry from completed runs. Run the
+            same model multiple times to populate history and comparison views.
           </p>
         </section>
       </div>

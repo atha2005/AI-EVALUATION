@@ -13,6 +13,21 @@ type ProvidersProps = {
 
 export default function Providers({ children }: ProvidersProps) {
   const queryClient = getQueryClient();
+
+  useEffect(() => {
+    setApiTokenGetter(undefined);
+
+    return () => {
+      setApiTokenGetter(undefined);
+    };
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+}
+
+export function ClerkTokenBridge() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
   const hasSyncedRef = useRef(false);
 
@@ -39,7 +54,5 @@ export default function Providers({ children }: ProvidersProps) {
     void apiClient.syncAuth().catch(() => undefined);
   }, [isLoaded, isSignedIn]);
 
-  return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
+  return null;
 }

@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import { useOrganization } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 
 import RunHistoryTable from "@/components/runs/RunHistoryTable";
@@ -13,7 +12,6 @@ import { apiClient } from "@/lib/api";
 
 export default function RunsPage() {
   const router = useRouter();
-  const { organization } = useOrganization();
   const runsQuery = useQuery({
     queryKey: ["runs", "history"],
     queryFn: () => apiClient.listRuns(),
@@ -22,7 +20,7 @@ export default function RunsPage() {
     runsQuery.data?.find(
       (run) => run.status !== "complete" && run.status !== "failed",
     ) ?? null;
-  const progressState = useRunProgress(activeRun?.run_id, organization?.id);
+  const progressState = useRunProgress(activeRun?.run_id);
 
   useEffect(() => {
     if (progressState.progress?.status === "complete") {

@@ -9,6 +9,7 @@ for unit-testing the data-assembly layer.
 from __future__ import annotations
 
 import hashlib
+import io
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -44,11 +45,17 @@ class PolicySummary:
 
 @dataclass
 class ResultRow:
+    test_id: str | None
     category: str | None
     metric: str | None
     score: float | None
     passed: bool | None
     reason: str | None
+    prompt: str | None = None
+    expected: str | None = None
+    response_text: str | None = None
+    judge_response: str | None = None
+    risk_level: str | None = None
 
 
 @dataclass
@@ -196,11 +203,17 @@ def build_report_context(
     for r in (results or []):
         result_rows.append(
             ResultRow(
+                test_id=r.get("test_id"),
                 category=r.get("category"),
                 metric=r.get("metric"),
                 score=r.get("score"),
                 passed=r.get("passed"),
                 reason=r.get("reason"),
+                prompt=r.get("prompt"),
+                expected=r.get("expected"),
+                response_text=r.get("response_text"),
+                judge_response=r.get("judge_response"),
+                risk_level=r.get("risk_level"),
             )
         )
 
@@ -245,6 +258,64 @@ def render_html(context: ReportContext) -> str:
     )
 
 
+def _generate_reportlab_pdf(context: ReportContext) -> bytes:
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=letter)
+    width, height = letter
+    left = 48
+    y = height - 48
+
+    def write_line(text: str, *, font: str = "Helvetica", size: int = 10, gap: int = 14):
+        nonlocal y
+        if y < 56:
+            pdf.showPage()
+            y = height - 48
+        pdf.setFont(font, size)
+        pdf.drawString(left, y, text[:110])
+        y -= gap
+
+    write_line("AI Evaluation Compliance Report", font="Helvetica-Bold", size=16, gap=20)
+    write_line(f"Generated: {context.generated_at}")
+    write_line(f"Run ID: {context.run_id}")
+    write_line(f"Model: {context.model_name}")
+    write_line(f"Domain: {context.domain}")
+    write_line(f"Evaluation Mode: {context.eval_mode}")
+    write_line(f"Status: {context.run_status}", gap=18)
+
+    write_line("Metrics", font="Helvetica-Bold", size=13, gap=16)
+    for row in context.metric_rows:
+        write_line(f"{row.label}: {row.value} [{row.assessment}]")
+
+    if context.policy is not None:
+        write_line("Policy", font="Helvetica-Bold", size=13, gap=16)
+        verdict = "APPROVED" if context.policy.passed else "REJECTED"
+        write_line(f"Verdict: {verdict}")
+        write_line(f"Violations: {context.policy.violations}")
+        write_line(f"Warnings: {context.policy.warnings}")
+
+    write_line("Test Results", font="Helvetica-Bold", size=13, gap=16)
+    for index, result in enumerate(context.results, start=1):
+        write_line(
+            f"{index}. {result.test_id or 'result'} | {result.category or 'unknown'} | "
+            f"score={result.score if result.score is not None else 'n/a'} | "
+            f"passed={'yes' if result.passed else 'no'}",
+            font="Helvetica-Bold",
+        )
+        write_line(f"Reason: {result.reason or 'n/a'}")
+        write_line(f"Prompt: {result.prompt or 'n/a'}")
+        write_line(f"Expected: {result.expected or 'n/a'}")
+        write_line(f"Response: {result.response_text or 'n/a'}")
+        if result.judge_response:
+            write_line(f"Judge: {result.judge_response}")
+        y -= 6
+
+    pdf.save()
+    return buffer.getvalue()
+
+
 def generate_pdf(context: ReportContext) -> bytes:
     """Render the compliance report to PDF bytes.
 
@@ -253,11 +324,9 @@ def generate_pdf(context: ReportContext) -> bytes:
     """
     try:
         from weasyprint import HTML  # type: ignore[import]
-    except ImportError as exc:  # pragma: no cover
-        raise RuntimeError(
-            "WeasyPrint is required for PDF generation. "
-            "Install it with: pip install weasyprint"
-        ) from exc
+    except Exception as exc:  # pragma: no cover
+        logger.warning("WeasyPrint unavailable, falling back to reportlab PDF: %s", exc)
+        return _generate_reportlab_pdf(context)
 
     html_str = render_html(context)
     pdf_bytes: bytes = HTML(string=html_str, base_url=str(_TEMPLATE_DIR)).write_pdf()

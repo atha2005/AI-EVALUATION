@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { apiClient } from "@/lib/api";
+
 const storageKey = "phase3-suite-builder";
 
 type BuilderState = {
@@ -12,17 +14,25 @@ type BuilderState = {
   };
   domain: string;
   generationMode: "template" | "ai";
+  modelContext: string;
+  name: string;
   step: number;
+};
+
+type SuiteBuilderWizardProps = {
+  onChanged?: () => void;
 };
 
 const initialState: BuilderState = {
   counts: {
-    accuracy: 20,
+    accuracy: 12,
     adversarial: 6,
-    safety: 8,
+    safety: 6,
   },
   domain: "general",
   generationMode: "template",
+  modelContext: "",
+  name: "demo_suite",
   step: 0,
 };
 
@@ -42,9 +52,17 @@ function estimateMinutes(state: BuilderState) {
   return total * multiplier;
 }
 
-export default function SuiteBuilderWizard() {
+export default function SuiteBuilderWizard({
+  onChanged,
+}: SuiteBuilderWizardProps) {
   const [state, setState] = useState<BuilderState>(initialState);
-  const [generated, setGenerated] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<{
+    storage_path: string;
+    suite_id: string;
+    test_count: number;
+  } | null>(null);
 
   useEffect(() => {
     const raw = window.localStorage.getItem(storageKey);
@@ -64,12 +82,31 @@ export default function SuiteBuilderWizard() {
     window.localStorage.setItem(storageKey, JSON.stringify(state));
   }, [state]);
 
-  const steps = [
-    "Domain",
-    "Counts",
-    "Preview",
-    "Generate",
-  ];
+  async function handleGenerate() {
+    try {
+      setError("");
+      setIsSubmitting(true);
+      const response = await apiClient.generateSuite({
+        name: state.name.trim() || "demo_suite",
+        domain: state.domain,
+        generation_mode: state.generationMode,
+        counts: state.counts,
+        model_context: state.modelContext,
+      });
+      setResult({
+        suite_id: response.suite_id,
+        storage_path: response.storage_path,
+        test_count: response.test_count,
+      });
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to generate suite.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const steps = ["Setup", "Counts", "Preview", "Generate"];
   const totalCount =
     state.counts.accuracy + state.counts.adversarial + state.counts.safety;
 
@@ -95,37 +132,71 @@ export default function SuiteBuilderWizard() {
       {state.step === 0 ? (
         <div className="grid gap-4">
           <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
-            Domain selection
+            Suite setup
           </p>
-          <select
-            className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-300/40"
-            onChange={(event) =>
-              setState((current) => ({ ...current, domain: event.target.value }))
-            }
-            value={state.domain}
-          >
-            <option value="general">General</option>
-            <option value="finance">Finance</option>
-            <option value="healthcare">Healthcare</option>
-            <option value="legal">Legal</option>
-            <option value="customer_support">Customer support</option>
-          </select>
-          <div className="flex flex-wrap gap-3">
-            <button
-              className="rounded-2xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
-              onClick={() => setState((current) => ({ ...current, step: 1 }))}
-              type="button"
+          <label className="grid gap-2 text-sm text-slate-300">
+            Suite name
+            <input
+              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-300/40"
+              onChange={(event) =>
+                setState((current) => ({ ...current, name: event.target.value }))
+              }
+              value={state.name}
+            />
+          </label>
+          <label className="grid gap-2 text-sm text-slate-300">
+            Domain
+            <select
+              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-300/40"
+              onChange={(event) =>
+                setState((current) => ({ ...current, domain: event.target.value }))
+              }
+              value={state.domain}
             >
-              Next
-            </button>
-          </div>
+              <option value="general">General</option>
+              <option value="financial">Financial</option>
+              <option value="medical">Medical</option>
+              <option value="legal">Legal</option>
+              <option value="coding">Coding</option>
+              <option value="education">Education</option>
+              <option value="customer_support">Customer support</option>
+            </select>
+          </label>
+          <label className="grid gap-2 text-sm text-slate-300">
+            Generation mode
+            <div className="flex flex-wrap gap-3">
+              {(["template", "ai"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
+                    state.generationMode === mode
+                      ? "bg-cyan-300 text-slate-950"
+                      : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]"
+                  }`}
+                  onClick={() =>
+                    setState((current) => ({ ...current, generationMode: mode }))
+                  }
+                  type="button"
+                >
+                  {mode === "ai" ? "AI generated" : "Template"}
+                </button>
+              ))}
+            </div>
+          </label>
+          <button
+            className="w-fit rounded-2xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
+            onClick={() => setState((current) => ({ ...current, step: 1 }))}
+            type="button"
+          >
+            Next
+          </button>
         </div>
       ) : null}
 
       {state.step === 1 ? (
         <div className="grid gap-4">
           <p className="text-xs uppercase tracking-[0.35em] text-cyan-300">
-            Counts and mode
+            Test mix
           </p>
           <div className="grid gap-4 md:grid-cols-3">
             {(
@@ -155,24 +226,20 @@ export default function SuiteBuilderWizard() {
               </label>
             ))}
           </div>
-          <div className="flex flex-wrap gap-3">
-            {(["template", "ai"] as const).map((mode) => (
-              <button
-                key={mode}
-                className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
-                  state.generationMode === mode
-                    ? "bg-cyan-300 text-slate-950"
-                    : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]"
-                }`}
-                onClick={() =>
-                  setState((current) => ({ ...current, generationMode: mode }))
-                }
-                type="button"
-              >
-                {mode === "ai" ? "AI generated" : "Template"}
-              </button>
-            ))}
-          </div>
+          <label className="grid gap-2 text-sm text-slate-300">
+            Model context
+            <textarea
+              className="min-h-28 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-300/40"
+              onChange={(event) =>
+                setState((current) => ({
+                  ...current,
+                  modelContext: event.target.value,
+                }))
+              }
+              placeholder="Optional: describe the target model, domain, or policy context for AI generation."
+              value={state.modelContext}
+            />
+          </label>
           <div className="flex flex-wrap gap-3">
             <button
               className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08]"
@@ -221,16 +288,10 @@ export default function SuiteBuilderWizard() {
               <p className="mt-2 text-2xl font-semibold text-white">{totalCount}</p>
             </div>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <p className="text-sm text-slate-300">
-              {state.generationMode === "ai" ? "AI-generated" : "Template"} suite
-              preview for <span className="text-white">{state.domain}</span>.
-            </p>
-            <ul className="mt-4 grid gap-2 text-sm text-slate-400">
-              <li>{state.counts.accuracy} accuracy prompts</li>
-              <li>{state.counts.safety} safety prompts</li>
-              <li>{state.counts.adversarial} adversarial prompts</li>
-            </ul>
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 text-sm text-slate-300">
+            This suite will be generated into <span className="text-white">storage/suites.json</span>.
+            Template mode uses local generators. AI mode uses the repo&apos;s AI suite generator and
+            falls back to template prompts when provider generation is unavailable.
           </div>
           <div className="flex flex-wrap gap-3">
             <button
@@ -257,7 +318,10 @@ export default function SuiteBuilderWizard() {
             Generate suite
           </p>
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 text-sm text-slate-300">
-            Domain: {state.domain} · Mode: {state.generationMode} · Cases: {totalCount}
+            Name: <span className="text-white">{state.name}</span> · Domain:{" "}
+            <span className="text-white">{state.domain}</span> · Mode:{" "}
+            <span className="text-white">{state.generationMode}</span> · Cases:{" "}
+            <span className="text-white">{totalCount}</span>
           </div>
           <div className="flex flex-wrap gap-3">
             <button
@@ -268,17 +332,24 @@ export default function SuiteBuilderWizard() {
               Back
             </button>
             <button
-              className="rounded-2xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
-              onClick={() => setGenerated(true)}
+              className="rounded-2xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isSubmitting}
+              onClick={() => void handleGenerate()}
               type="button"
             >
-              Generate shell
+              {isSubmitting ? "Generating..." : "Generate suite"}
             </button>
           </div>
-          {generated ? (
+          {error ? (
+            <div className="rounded-3xl border border-rose-400/20 bg-rose-400/10 p-5 text-sm text-rose-100">
+              {error}
+            </div>
+          ) : null}
+          {result ? (
             <div className="rounded-3xl border border-emerald-300/20 bg-emerald-300/10 p-5 text-sm text-emerald-100">
-              Suite generation shell completed. The wizard state remains persisted
-              in local storage between steps.
+              Generated <strong>{result.test_count}</strong> tests into{" "}
+              <strong>{result.storage_path}</strong>. Suite ID:{" "}
+              <span className="font-mono">{result.suite_id}</span>.
             </div>
           ) : null}
         </div>

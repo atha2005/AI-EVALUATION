@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 
-import Providers from "./providers";
+import Providers, { ClerkTokenBridge } from "./providers";
 import "../styles/globals.css";
+import { DEMO_MODE } from "@/lib/demo-mode";
 
 export const metadata: Metadata = {
   title: "AI Evaluation Platform",
@@ -17,11 +18,18 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en">
       <body>
-        <ClerkProvider>
+        {DEMO_MODE ? (
           <Providers>
             {children}
           </Providers>
-        </ClerkProvider>
+        ) : (
+          <ClerkProvider>
+            <Providers>
+              <ClerkTokenBridge />
+              {children}
+            </Providers>
+          </ClerkProvider>
+        )}
       </body>
     </html>
   );

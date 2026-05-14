@@ -268,6 +268,7 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
         availableModels={[run.model_name]}
         currentModelName={run.model_name}
         report={report}
+        runId={run.run_id}
       />
     ),
     policy: <PolicyReportsTab report={report} runId={run.run_id} />,
@@ -288,6 +289,22 @@ export default function RunDetailPage({ params }: RunDetailPageProps) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
+          <a
+            className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+            href={apiClient.getReportJsonUrl(run.run_id)}
+            rel="noreferrer"
+            target="_blank"
+          >
+            View Report JSON
+          </a>
+          <a
+            className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+            href={apiClient.getReportPdfUrl(run.run_id)}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Download PDF
+          </a>
           <div className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-semibold uppercase tracking-[0.2em] text-cyan-100">
             {policyDecision}
           </div>

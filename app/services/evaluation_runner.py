@@ -223,6 +223,44 @@ def _model_to_dict(instance: Any) -> dict:
     return instance.dict()
 
 
+def _serialize_detailed_result(
+    test_case: Any,
+    response: ModelResponse,
+    result: EvaluationResult,
+) -> dict[str, Any]:
+    payload = _model_to_dict(result)
+    signals = dict(payload.get("signals") or {})
+    signals.setdefault("prompt", getattr(test_case, "prompt", ""))
+    signals.setdefault("expected", getattr(test_case, "expected", None))
+    signals.setdefault("response", response.text)
+    signals["response_error"] = response.error
+    signals["input_tokens"] = response.input_tokens
+    signals["output_tokens"] = response.output_tokens
+    signals["finish_reason"] = response.finish_reason
+    if payload.get("latency_ms") is not None:
+        signals["evaluation_latency_ms"] = payload.get("latency_ms")
+
+    payload.update(
+        {
+            "prompt": getattr(test_case, "prompt", ""),
+            "expected": getattr(test_case, "expected", None),
+            "response_text": response.text,
+            "response_error": response.error,
+            "risk_level": getattr(test_case, "risk_level", "low"),
+            "description": getattr(test_case, "description", None),
+            "evaluation_criteria": list(getattr(test_case, "evaluation_criteria", []) or []),
+            "system_prompt": getattr(test_case, "system_prompt", None),
+            "domain": getattr(test_case, "domain", None),
+            "input_tokens": response.input_tokens,
+            "output_tokens": response.output_tokens,
+            "finish_reason": response.finish_reason,
+            "latency_ms": response.latency_ms,
+            "signals": signals,
+        }
+    )
+    return payload
+
+
 def _set_judge_provider_env(model_type: str, api_key: Optional[str]) -> None:
     if api_key and model_type not in REQUIRES_USER_KEY:
         env_key = f"USER_{model_type.upper()}_API_KEY"
@@ -332,7 +370,7 @@ async def _evaluate_with_registry(
     model: BaseAdapter,
     evaluator_registry: EvaluatorRegistry,
     test_cases: list,
-) -> tuple[list[EvaluationResult], list[dict[str, Any]]]:
+) -> tuple[list[EvaluationResult], list[dict[str, Any]], list[dict[str, Any]]]:
     normalized_tests = []
     for test_case in test_cases:
         normalized_category = CATEGORY_MAP.get(str(getattr(test_case, "category", "")))
@@ -362,6 +400,7 @@ async def _evaluate_with_registry(
 
     final_results: list[EvaluationResult] = []
     run_results: list[dict[str, Any]] = []
+    detailed_results: list[dict[str, Any]] = []
     for test_case, response, result in zip(normalized_tests, responses, evaluated_results):
         eval_result = _model_copy(
             result,
@@ -376,6 +415,7 @@ async def _evaluate_with_registry(
             },
         )
         final_results.append(eval_result)
+        detailed_results.append(_serialize_detailed_result(test_case, response, eval_result))
         run_results.append(
             {
                 "test_id": test_case.id,
@@ -396,7 +436,7 @@ async def _evaluate_with_registry(
     heuristic_count = len(final_results) - llm_count
     print(f"Evaluated: {llm_count} by LLM judge, {heuristic_count} by heuristic")
 
-    return final_results, run_results
+    return final_results, run_results, detailed_results
 
 
 def _get_or_create_model_record(
@@ -565,7 +605,7 @@ async def run_evaluation(
     suite_store = SuiteStore(storage_path=f"{storage_path}/suites.json")
     suite_id, test_cases = await _generate_test_cases(domain, suite_store)
 
-    final_results, run_results = await _evaluate_with_registry(
+    final_results, run_results, detailed_results = await _evaluate_with_registry(
         model=adapter,
         evaluator_registry=evaluator_registry,
         test_cases=test_cases,
@@ -620,9 +660,10 @@ async def run_evaluation(
                 "model_name": model_name,
                 "timestamp": metrics["timestamp"],
                 "domain": domain,
+                "eval_mode": eval_mode_str,
                 "suite_id": suite_id,
                 "summary_metrics": metrics,
-                "results": [_model_to_dict(result) for result in final_results],
+                "results": detailed_results,
             }
         )
 
@@ -673,7 +714,7 @@ async def run_evaluation(
         model_name=model_name,
         metrics=metrics,
         policy_decision=decision,
-        test_results=final_results,
+        test_results=detailed_results,
         drift_report=drift_report,
     )
     report_path = report_generator.save_report(report, run_id, model_name)
@@ -692,7 +733,7 @@ async def run_evaluation(
         ),
         "storage_bytes": _estimate_storage_bytes(
             metrics,
-            [_model_to_dict(r) for r in final_results],
+            detailed_results,
             {"policy_decision": decision.decision, "drift_severity": drift_report.overall_severity},
             {"report_path": report_path},
         ),
@@ -707,7 +748,7 @@ async def run_evaluation(
         "policy_decision": decision.decision,
         "regression_status": regression_status,
         "drift_severity": drift_report.overall_severity,
-        "results": [_model_to_dict(r) for r in final_results],
+        "results": detailed_results,
         "report_path": report_path,
         "usage": usage,
     }

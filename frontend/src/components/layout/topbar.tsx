@@ -1,7 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { OrganizationSwitcher, SignedIn, UserButton } from "@clerk/nextjs";
+import { usePathname } from "next/navigation";
+
+import { DEMO_MODE } from "@/lib/demo-mode";
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Overview",
@@ -19,7 +21,6 @@ function usePageTitle(): string {
 
   if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
 
-  // Dynamic routes
   if (pathname.startsWith("/runs/") && pathname !== "/runs/new") {
     return "Run Detail";
   }
@@ -45,33 +46,39 @@ export default function Topbar() {
         {title}
       </h1>
 
-      <SignedIn>
-        <div className="flex items-center gap-2">
-          <div
-            className="rounded-xl border px-2 py-1.5"
-            style={{
-              background: "var(--surface-2)",
-              borderColor: "var(--border)",
-            }}
-          >
-            <OrganizationSwitcher
-              afterCreateOrganizationUrl="/dashboard"
-              afterLeaveOrganizationUrl="/"
-              afterSelectOrganizationUrl="/dashboard"
-              hidePersonal
-            />
-          </div>
-          <div
-            className="rounded-xl border px-2 py-1.5"
-            style={{
-              background: "var(--surface-2)",
-              borderColor: "var(--border)",
-            }}
-          >
-            <UserButton afterSignOutUrl="/" />
-          </div>
+      {DEMO_MODE ? (
+        <div className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-cyan-100">
+          Demo mode
         </div>
-      </SignedIn>
+      ) : (
+        <SignedIn>
+          <div className="flex items-center gap-2">
+            <div
+              className="rounded-xl border px-2 py-1.5"
+              style={{
+                background: "var(--surface-2)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <OrganizationSwitcher
+                afterCreateOrganizationUrl="/dashboard"
+                afterLeaveOrganizationUrl="/"
+                afterSelectOrganizationUrl="/dashboard"
+                hidePersonal
+              />
+            </div>
+            <div
+              className="rounded-xl border px-2 py-1.5"
+              style={{
+                background: "var(--surface-2)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <UserButton afterSignOutUrl="/" />
+            </div>
+          </div>
+        </SignedIn>
+      )}
     </header>
   );
 }

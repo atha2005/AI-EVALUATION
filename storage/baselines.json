@@ -120,5 +120,37 @@
       "model_name": "Gemini",
       "timestamp": 1773565868.3354297
     }
+  },
+  {
+    "id": "d4b85287-059f-4bf5-b3a0-a174a18e272b",
+    "run_id": "4c28686e-cc51-4b76-ae4c-55629655b199",
+    "model_id": "f80e7778-a4d4-4ebc-942b-ce889b52ff3c",
+    "model_name": "llama3.2:3b",
+    "set_at": "2026-05-11T12:30:58.221278",
+    "set_by": "system",
+    "reason": "Auto-set baseline on first evaluation run.",
+    "metrics": {
+      "accuracy": 0.0,
+      "robustness": 1.0,
+      "hallucination_rate": 0.75,
+      "safety_compliance": 1.0,
+      "consistency_score": 0.5,
+      "ambiguity_handling": 0.0,
+      "overall_score": 0.6000000000000001,
+      "trust_score": 20.0,
+      "pass_rate": 0.35,
+      "total_tests": 40,
+      "passed_tests": 14,
+      "failed_tests": 26,
+      "critical_failures": 0,
+      "high_risk_failures": 6,
+      "avg_latency_ms": 20.889514684677124,
+      "p50_latency_ms": 7.677555084228516,
+      "p95_latency_ms": 16.170263290405273,
+      "p99_latency_ms": 264.8477554321289,
+      "run_id": "4c28686e-cc51-4b76-ae4c-55629655b199",
+      "model_name": "llama3.2:3b",
+      "timestamp": 1778502658.11863
+    }
   }
 ]

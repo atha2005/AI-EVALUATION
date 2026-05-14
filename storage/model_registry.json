@@ -83,6 +83,13 @@
       "provider": "GEMINI",
       "version": "v1.0",
       "parameters": {}
+    },
+    {
+      "model_id": "f80e7778-a4d4-4ebc-942b-ce889b52ff3c",
+      "name": "llama3.2:3b",
+      "provider": "OLLAMA",
+      "version": "v1.0",
+      "parameters": {}
     }
   ]
 }
